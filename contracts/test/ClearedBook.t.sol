@@ -175,9 +175,9 @@ contract ClearedBookTest {
     function testCancelledInvoiceCanBeReapprovedCorrected() public {
         approve("NDS-0142", 250_000);
         book.cancelBill("NDS-0142");
-        ClearedBook.BillInput memory fixed = bill("NDS-0142-R1", VENDOR, 240_000);
-        fixed.invoiceHash = INVOICE;
-        book.approveBills(bills1(fixed));
+        ClearedBook.BillInput memory corrected = bill("NDS-0142-R1", VENDOR, 240_000);
+        corrected.invoiceHash = INVOICE;
+        book.approveBills(bills1(corrected));
         require(book.refForInvoice(INVOICE) == bytes32("NDS-0142-R1"));
         ClearedBook.Claim memory c = claim("NDS-0142-R1", VENDOR, 240_000);
         c.invoiceHash = INVOICE;
