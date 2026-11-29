@@ -70,9 +70,9 @@ export function Navigation() {
       >
         <span ref={highlight} className="nav-highlight" aria-hidden="true" />
         {[
-          ["/try", "Try it"],
+          ["/key", "Public key"],
+          ["/close", "Books"],
           ["/attack", "Attack lab"],
-          ["/app", "Treasury"],
           ["/app/keys", "Controls"],
         ].map(([href, label]) => (
           <a
@@ -87,7 +87,7 @@ export function Navigation() {
         ))}
       </nav>
       <div className="nav-cta">
-        <PillLink href="/attack">Open the attack lab</PillLink>
+        <PillLink href="/key">Try to get paid</PillLink>
       </div>
     </header>
   );

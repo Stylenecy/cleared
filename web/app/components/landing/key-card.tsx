@@ -22,12 +22,27 @@ export function KeyCard() {
       .then((r) => (r.ok ? r.json() : undefined))
       .then((book) => {
         if (!alive || !book) return;
-        const latest = [...book.publicAttempts, ...book.exceptions, ...book.testAttempts].sort(
-          (a: { block: string }, b: { block: string }) => Number(b.block) - Number(a.block),
-        )[0];
+        type Ev = { text: string; txHash: string; block: string };
+        const events: Ev[] = [
+          ...[...book.publicAttempts, ...book.exceptions, ...book.testAttempts].map(
+            (a: { reason: string; txHash: string; block: string }) => ({
+              text: `refused, ${a.reason.toLowerCase()}`,
+              txHash: a.txHash,
+              block: a.block,
+            }),
+          ),
+          ...book.bills
+            .filter((b: { paidTx?: string }) => b.paidTx)
+            .map((b: { ref: string; paidTx: string; paidBlock: string }) => ({
+              text: `Clerk paid ${b.ref} on its due date`,
+              txHash: b.paidTx,
+              block: b.paidBlock,
+            })),
+        ];
+        const latest = events.sort((a, b) => Number(b.block) - Number(a.block))[0];
         if (latest)
           setPulse({
-            reason: latest.reason,
+            reason: latest.text,
             txHash: latest.txHash,
             block: latest.block,
             left: book.summary.leftWithoutBill,
@@ -64,7 +79,7 @@ export function KeyCard() {
       <p className="keycard-pulse" aria-live="polite">
         {pulse ? (
           <>
-            Latest on Aevum: refused, {pulse.reason.toLowerCase()} ·{" "}
+            Latest on Aevum: {pulse.reason} ·{" "}
             <a href={`https://explorer-test.qday.info/tx/${pulse.txHash}`} target="_blank" rel="noreferrer">
               block {pulse.block}
             </a>{" "}
