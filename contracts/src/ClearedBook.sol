@@ -12,7 +12,9 @@ import {IUSD8} from "./ClearedVault.sol";
 /// is recorded on-chain with its reason, which makes the book its own
 /// reconciliation: each payment points at the bill it settled.
 contract ClearedBook {
-    address public immutable owner;
+    address public owner;
+    /// Two-step ownership: the owner key is the one key that must stay secret.
+    address public pendingOwner;
     IUSD8 public immutable token;
     PayeeRegistry public immutable registry;
 
@@ -57,6 +59,7 @@ contract ClearedBook {
         uint64 payAfter;
         uint64 approvedAt;
         uint64 paidAt;
+        uint64 paidBlock;
         Status status;
     }
 
@@ -80,6 +83,9 @@ contract ClearedBook {
     }
 
     mapping(bytes32 => Bill) private bills;
+    /// Every approved reference, in approval order, so the book can be read
+    /// from contract state instead of a bounded window of logs.
+    bytes32[] private refs;
     /// One invoice document can back only one bill.
     mapping(bytes32 => bytes32) public refForInvoice;
     mapping(address => uint64) public agentExpiresAt;
@@ -104,8 +110,12 @@ contract ClearedBook {
     );
     event BillCancelled(bytes32 indexed ref);
     event Paid(bytes32 indexed ref, address indexed payee, uint256 amount, bytes32 invoiceHash, address indexed agent);
-    event Rejected(bytes32 indexed ref, address indexed agent, Reason reason, address payee, uint256 amount);
+    event Rejected(
+        bytes32 indexed ref, address indexed agent, Reason reason, address payee, uint256 amount, bytes32 invoiceHash
+    );
     event Withdrawn(address indexed owner, uint256 amount);
+    event OwnershipTransferStarted(address indexed owner, address indexed pendingOwner);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert Unauthorized();
@@ -142,8 +152,10 @@ contract ClearedBook {
             ) revert InvalidBill(c.ref);
             if (refForInvoice[c.invoiceHash] != bytes32(0)) revert DuplicateInvoice(c.ref);
             if (!registry.isVerified(c.name, c.payee)) revert UnknownPayee(c.ref);
-            bills[c.ref] =
-                Bill(c.name, c.payee, c.amount, c.invoiceHash, c.payAfter, uint64(block.timestamp), 0, Status.Approved);
+            bills[c.ref] = Bill(
+                c.name, c.payee, c.amount, c.invoiceHash, c.payAfter, uint64(block.timestamp), 0, 0, Status.Approved
+            );
+            refs.push(c.ref);
             refForInvoice[c.invoiceHash] = c.ref;
             ++approvedCount;
             emit BillApproved(c.ref, c.payee, c.amount, c.invoiceHash, c.payAfter, c.name);
@@ -156,6 +168,18 @@ contract ClearedBook {
         // The invoice can be approved again under a corrected bill.
         delete refForInvoice[bills[ref].invoiceHash];
         emit BillCancelled(ref);
+    }
+
+    function transferOwnership(address next) external onlyOwner {
+        pendingOwner = next;
+        emit OwnershipTransferStarted(owner, next);
+    }
+
+    function acceptOwnership() external {
+        if (msg.sender != pendingOwner || msg.sender == address(0)) revert Unauthorized();
+        emit OwnershipTransferred(owner, msg.sender);
+        owner = msg.sender;
+        pendingOwner = address(0);
     }
 
     function configureAgent(address agent, uint64 expiresAt) external onlyOwner {
@@ -201,12 +225,13 @@ contract ClearedBook {
             Claim calldata c = claims[i];
             Reason reason = _reason(c);
             if (reason != Reason.None) {
-                emit Rejected(c.ref, msg.sender, reason, c.payee, c.amount);
+                emit Rejected(c.ref, msg.sender, reason, c.payee, c.amount, c.invoiceHash);
                 continue;
             }
             Bill storage b = bills[c.ref];
             b.status = Status.Paid;
             b.paidAt = uint64(block.timestamp);
+            b.paidBlock = uint64(block.number);
             ++paidCount;
             ++paid;
             dailySpent[block.timestamp / 1 days] += b.amount;
@@ -223,6 +248,27 @@ contract ClearedBook {
 
     function getBill(bytes32 ref) external view returns (Bill memory) {
         return bills[ref];
+    }
+
+    function billCount() external view returns (uint256) {
+        return refs.length;
+    }
+
+    /// A page of the book in approval order.
+    function billsPage(uint256 start, uint256 count)
+        external
+        view
+        returns (bytes32[] memory pageRefs, Bill[] memory page)
+    {
+        uint256 end = start + count;
+        if (end > refs.length) end = refs.length;
+        if (start > end) start = end;
+        pageRefs = new bytes32[](end - start);
+        page = new Bill[](end - start);
+        for (uint256 i = start; i < end; ++i) {
+            pageRefs[i - start] = refs[i];
+            page[i - start] = bills[refs[i]];
+        }
     }
 
     function dailyRemaining() external view returns (uint256) {

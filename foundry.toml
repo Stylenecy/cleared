@@ -12,3 +12,8 @@ fs_permissions = [{ access = "read-write", path = "./.local" }]
 
 [fuzz]
 runs = 256
+
+[invariant]
+runs = 64
+depth = 64
+fail_on_revert = false

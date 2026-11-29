@@ -70,8 +70,8 @@ const rejected = (block: number, hash: Hex, r: string, reason: number, payee: Ad
     "Rejected",
     { ref: ref(r), agent: AGENT },
     encodeAbiParameters(
-      [{ type: "uint8" }, { type: "address" }, { type: "uint256" }],
-      [reason, payee, amount],
+      [{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "bytes32" }],
+      [reason, payee, amount, ref(`inv-${r}`)],
     ),
   );
 

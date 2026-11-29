@@ -50,7 +50,9 @@ contract ClearedBookTest {
     ClearedBook book;
 
     event Paid(bytes32 indexed ref, address indexed payee, uint256 amount, bytes32 invoiceHash, address indexed agent);
-    event Rejected(bytes32 indexed ref, address indexed agent, ClearedBook.Reason reason, address payee, uint256 amount);
+    event Rejected(
+        bytes32 indexed ref, address indexed agent, ClearedBook.Reason reason, address payee, uint256 amount, bytes32 invoiceHash
+    );
 
     function setUp() public {
         vm.warp(10 days);
@@ -113,7 +115,7 @@ contract ClearedBookTest {
 
     function testUnapprovedClaimIsRefusedOnChain() public {
         vm.expectEmit(true, true, false, true);
-        emit Rejected("FAKE-1", AGENT, ClearedBook.Reason.NotApproved, POISON, 9e6);
+        emit Rejected("FAKE-1", AGENT, ClearedBook.Reason.NotApproved, POISON, 9e6, INVOICE);
         require(settleAs(AGENT, ClearedBook.Claim("FAKE-1", NAME, POISON, 9e6, INVOICE)) == 0);
         require(token.balanceOf(POISON) == 0 && token.balanceOf(address(book)) == 10e6);
     }
@@ -183,6 +185,36 @@ contract ClearedBookTest {
         c.invoiceHash = INVOICE;
         require(settleAs(AGENT, c) == 1);
         require(reason(claim("NDS-0142", VENDOR, 250_000)) == ClearedBook.Reason.Cancelled);
+    }
+
+    function testBookIsReadableFromState() public {
+        approve("A", 100_000);
+        approve("B", 200_000);
+        approve("C", 300_000);
+        settleAs(AGENT, claim("B", VENDOR, 200_000));
+        require(book.billCount() == 3);
+        (bytes32[] memory refs, ClearedBook.Bill[] memory page) = book.billsPage(1, 10);
+        require(refs.length == 2 && refs[0] == bytes32("B") && refs[1] == bytes32("C"));
+        require(page[0].status == ClearedBook.Status.Paid && page[0].paidBlock == block.number);
+        require(page[1].status == ClearedBook.Status.Approved && page[1].amount == 300_000);
+        (refs, page) = book.billsPage(5, 10);
+        require(refs.length == 0 && page.length == 0);
+    }
+
+    function testOwnershipMovesInTwoSteps() public {
+        book.transferOwnership(STRANGER);
+        require(book.owner() == address(this) && book.pendingOwner() == STRANGER);
+        vm.prank(AGENT);
+        vm.expectRevert(ClearedBook.Unauthorized.selector);
+        book.acceptOwnership();
+        vm.prank(STRANGER);
+        book.acceptOwnership();
+        require(book.owner() == STRANGER && book.pendingOwner() == address(0));
+        vm.expectRevert(ClearedBook.Unauthorized.selector);
+        book.setFrozen(true);
+        vm.prank(STRANGER);
+        book.setFrozen(true);
+        require(book.frozen());
     }
 
     function testOnlyRegisteredPayeesCanBeApproved() public {
