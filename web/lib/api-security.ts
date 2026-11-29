@@ -13,6 +13,8 @@ export const BODY_LIMITS = {
   parse: 20_100_000,
   config: 0,
   ledger: 0,
+  book: 0,
+  keyattack: 4_096,
 };
 const WINDOW_MS = 60_000;
 export function createRateLimiter(now = Date.now, maxKeys = 4096) {
@@ -50,7 +52,8 @@ export function guardRequest(
           .trim()
           .slice(0, 64) || "unknown"
       : "local";
-  if (!allow(`${route}:${ip}`, route === "config" ? 60 : 20))
+  const perMinute = route === "config" ? 60 : route === "keyattack" ? 6 : 20;
+  if (!allow(`${route}:${ip}`, perMinute))
     throw new ApiError(429, "Too many requests. Retry in one minute.");
   const length = request.headers.get("content-length");
   if (
@@ -59,14 +62,16 @@ export function guardRequest(
   )
     throw new ApiError(413, "Request body is too large.");
   if (
-    (route === "config" || route === "ledger") &&
+    (route === "config" || route === "ledger" || route === "book") &&
     (request.body || new URL(request.url).search)
   )
     throw new ApiError(
       400,
       route === "config"
         ? "Configuration takes no input."
-        : "Ledger takes no input.",
+        : route === "book"
+          ? "The bill book takes no input."
+          : "Ledger takes no input.",
     );
 }
 

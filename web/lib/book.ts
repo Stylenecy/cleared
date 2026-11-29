@@ -38,6 +38,8 @@ export interface BookBill {
   name: string;
   payee: Address;
   amount: string;
+  /** Base units (6 decimals), as a decimal string. */
+  amountRaw: string;
   invoiceHash: Hex;
   approvedTx: Hex;
   approvedBlock: string;
@@ -146,6 +148,7 @@ export function buildBook(
           name: a.name,
           payee: a.payee,
           amount: amount6(a.amount),
+          amountRaw: a.amount.toString(),
           invoiceHash: a.invoiceHash,
           approvedTx: log.transactionHash,
           approvedBlock: block,

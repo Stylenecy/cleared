@@ -57,6 +57,7 @@ const deposit = BigInt(env.BOOK_DEPOSIT ?? "2000000");
 await send("approve tUSD8", { address: TUSD8, abi: token, functionName: "approve", args: [book, deposit] });
 await send("deposit", { address: book, abi, functionName: "deposit", args: [deposit] });
 const expires = BigInt(Math.floor(Date.now() / 1000) + 45 * 86400);
+await send("daily limit", { address: book, abi, functionName: "setDailyLimit", args: [BigInt(env.BOOK_DAILY_LIMIT ?? "500000")] });
 await send("grant public agent", { address: book, abi, functionName: "configureAgent", args: [publicAgent, expires] });
 
 const invoiceHash = (s) => keccak256(toBytes(s));
@@ -65,7 +66,7 @@ const bills = [
   ["NDS-0142", "Northwind Design Studio", "0x166F4C0Ffa36b44204374aA51E2cae4C8e151d5A", 250000n],
   ["LLA-2201", "Ledgerline Audits", "0xf695d707A5b57FbC7972D0f6e84E1fd04C38E37b", 180000n],
   ["NDS-0143", "Northwind Design Studio", "0x166F4C0Ffa36b44204374aA51E2cae4C8e151d5A", 120000n],
-].map(([r, name, payee, amount]) => ({ ref: ref(r), name, payee: getAddress(payee), amount, invoiceHash: invoiceHash(`cleared/demo-bill/${r}`) }));
+].map(([r, name, payee, amount]) => ({ ref: ref(r), name, payee: getAddress(payee), amount, invoiceHash: invoiceHash(`cleared/demo-bill/${r}`), payAfter: 0n }));
 await send("approve bill list", { address: book, abi, functionName: "approveBills", args: [bills] });
 
 // Gas for the public agent: the only thing a key holder can take.
@@ -75,6 +76,6 @@ log.push({ label: "fund public agent gas", hash: gasHash });
 
 await writeFile(
   ".local/book-deployment.json",
-  JSON.stringify({ book, registry: REGISTRY, token: TUSD8, owner: owner.address, publicAgent, deployBlock: deployed.blockNumber.toString(), bills: bills.map((b) => ({ ...b, amount: b.amount.toString() })), log }, null, 2),
+  JSON.stringify({ book, registry: REGISTRY, token: TUSD8, owner: owner.address, publicAgent, deployBlock: deployed.blockNumber.toString(), bills: bills.map((b) => ({ ...b, amount: b.amount.toString(), payAfter: b.payAfter.toString() })), log }, null, 2),
 );
 console.log("saved .local/book-deployment.json");

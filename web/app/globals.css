@@ -8974,3 +8974,205 @@ button:disabled:hover {
     display: none;
   }
 }
+
+/* ---------- v2: public key + month-end close (30 Nov) ---------- */
+.product-app .key-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 24px 60px -30px rgba(0, 191, 255, 0.45);
+}
+.product-app .key-label,
+.product-app .close-label {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  margin: 0 0 10px;
+}
+.product-app .key-value {
+  display: block;
+  font-family: var(--font-code);
+  font-size: clamp(13px, 1.6vw, 18px);
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 14px 16px;
+  word-break: break-all;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.product-app .key-address {
+  color: var(--text-2);
+  font-size: 14px;
+  margin: 14px 0 0;
+}
+.product-app .key-to {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  margin: 0 0 14px;
+  max-width: 520px;
+}
+.product-app .key-to input {
+  font-family: var(--font-code);
+  font-size: 15px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.product-app .key-to input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.product-app .key-attacks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.product-app .key-attack {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  min-height: 88px;
+  padding: 14px 16px;
+  height: auto;
+  white-space: normal;
+}
+.product-app .key-attack span {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.product-app .key-results {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.product-app .key-results li,
+.product-app .close-attempts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.product-app .key-results a,
+.product-app .close-attempts a,
+.product-app .close-table a {
+  color: var(--accent-strong);
+}
+.product-app .key-cmd {
+  font-family: var(--font-code);
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.product-app .close-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 8px 0 8px;
+}
+.product-app .close-totals strong {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1;
+  color: var(--text);
+}
+.product-app .close-balanced strong {
+  color: var(--positive);
+}
+.product-app .close-unbalanced {
+  border-color: var(--danger);
+}
+.product-app .close-unbalanced strong {
+  color: var(--danger);
+}
+.product-app .close-meta {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.product-app .close-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.product-app .close-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.product-app .close-table th,
+.product-app .close-table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.product-app .close-table th {
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: 13px;
+}
+.product-app .close-refused {
+  color: var(--warning);
+  font-size: 13px;
+}
+.product-app .close-attempts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.product-app .close-attempt-ref {
+  font-family: var(--font-code);
+  color: var(--text);
+}
+.product-app .close-attempt-try {
+  color: var(--text-2);
+}
+.product-app .close-empty,
+.product-app .close-note,
+.product-app .close-loading {
+  color: var(--text-2);
+}
+@media (max-width: 640px) {
+  .product-app .close-table thead {
+    display: none;
+  }
+  .product-app .close-table tr {
+    display: grid;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .product-app .close-table td {
+    border: 0;
+    padding: 4px 14px;
+  }
+  .product-app .close-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+  .product-app .close-totals strong {
+    font-size: 28px;
+  }
+}
