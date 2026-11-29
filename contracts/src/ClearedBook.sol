@@ -153,6 +153,8 @@ contract ClearedBook {
     function cancelBill(bytes32 ref) external onlyOwner {
         if (bills[ref].status != Status.Approved) revert InvalidBill(ref);
         bills[ref].status = Status.Cancelled;
+        // The invoice can be approved again under a corrected bill.
+        delete refForInvoice[bills[ref].invoiceHash];
         emit BillCancelled(ref);
     }
 

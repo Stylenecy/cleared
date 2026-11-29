@@ -172,6 +172,19 @@ contract ClearedBookTest {
         book.cancelBill("NDS-0142");
     }
 
+    function testCancelledInvoiceCanBeReapprovedCorrected() public {
+        approve("NDS-0142", 250_000);
+        book.cancelBill("NDS-0142");
+        ClearedBook.BillInput memory fixed = bill("NDS-0142-R1", VENDOR, 240_000);
+        fixed.invoiceHash = INVOICE;
+        book.approveBills(bills1(fixed));
+        require(book.refForInvoice(INVOICE) == bytes32("NDS-0142-R1"));
+        ClearedBook.Claim memory c = claim("NDS-0142-R1", VENDOR, 240_000);
+        c.invoiceHash = INVOICE;
+        require(settleAs(AGENT, c) == 1);
+        require(reason(claim("NDS-0142", VENDOR, 250_000)) == ClearedBook.Reason.Cancelled);
+    }
+
     function testOnlyRegisteredPayeesCanBeApproved() public {
         vm.expectRevert(abi.encodeWithSelector(ClearedBook.UnknownPayee.selector, bytes32("P-1")));
         book.approveBills(bills1(bill("P-1", POISON, 1)));
