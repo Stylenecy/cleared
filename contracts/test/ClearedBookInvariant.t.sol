@@ -119,6 +119,11 @@ contract ClearedBookInvariantTest {
         require(token.balanceOf(SampleAddresses.KOPI_PAGI) == paid, "vendor balance");
         require(token.balanceOf(address(book)) + paid == DEPOSIT, "conservation");
         require(book.paidCount() == count, "paid count");
+        require(book.totalPaid() == paid, "total paid");
+        require(
+            token.balanceOf(address(book)) == book.totalDeposited() - book.totalWithdrawn() - book.totalPaid(),
+            "book equation"
+        );
     }
 
     /// No bill is paid before its due time.

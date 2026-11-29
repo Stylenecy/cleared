@@ -91,6 +91,11 @@ contract ClearedBook {
     mapping(address => uint64) public agentExpiresAt;
     uint256 public approvedCount;
     uint256 public paidCount;
+    /// Running totals: balance == totalDeposited - totalWithdrawn - totalPaid
+    /// (plus any tokens sent to the book directly). Anyone can check it with eth_call.
+    uint256 public totalDeposited;
+    uint256 public totalWithdrawn;
+    uint256 public totalPaid;
 
     error Unauthorized();
     error InvalidConfig();
@@ -206,10 +211,12 @@ contract ClearedBook {
 
     function deposit(uint256 amount) external onlyOwner locked {
         if (amount == 0) revert InvalidConfig();
+        totalDeposited += amount;
         _transfer(abi.encodeCall(token.transferFrom, (msg.sender, address(this), amount)));
     }
 
     function withdraw(uint256 amount) external onlyOwner locked {
+        totalWithdrawn += amount;
         _transfer(abi.encodeCall(token.transfer, (owner, amount)));
         emit Withdrawn(owner, amount);
     }
@@ -235,6 +242,7 @@ contract ClearedBook {
             ++paidCount;
             ++paid;
             dailySpent[block.timestamp / 1 days] += b.amount;
+            totalPaid += b.amount;
             _transfer(abi.encodeCall(token.transfer, (b.payee, b.amount)));
             emit Paid(c.ref, b.payee, b.amount, b.invoiceHash, msg.sender);
         }
