@@ -65,8 +65,21 @@ contract ClearedBookTest {
         book.configureAgent(AGENT, uint64(block.timestamp + 30 days));
     }
 
+    function inv(bytes32 ref) internal pure returns (bytes32) {
+        return ref == "NDS-0142" ? INVOICE : keccak256(abi.encode(ref));
+    }
+
     function claim(bytes32 ref, address payee, uint256 amount) internal pure returns (ClearedBook.Claim memory) {
-        return ClearedBook.Claim(ref, NAME, payee, amount, INVOICE);
+        return ClearedBook.Claim(ref, NAME, payee, amount, inv(ref));
+    }
+
+    function bill(bytes32 ref, address payee, uint256 amount) internal pure returns (ClearedBook.BillInput memory) {
+        return ClearedBook.BillInput(ref, NAME, payee, amount, inv(ref), 0);
+    }
+
+    function bills1(ClearedBook.BillInput memory b) internal pure returns (ClearedBook.BillInput[] memory a) {
+        a = new ClearedBook.BillInput[](1);
+        a[0] = b;
     }
 
     function one(ClearedBook.Claim memory c) internal pure returns (ClearedBook.Claim[] memory a) {
@@ -75,7 +88,7 @@ contract ClearedBookTest {
     }
 
     function approve(bytes32 ref, uint256 amount) internal {
-        book.approveBills(one(claim(ref, VENDOR, amount)));
+        book.approveBills(bills1(bill(ref, VENDOR, amount)));
     }
 
     function settleAs(address who, ClearedBook.Claim memory c) internal returns (uint256) {
@@ -161,7 +174,7 @@ contract ClearedBookTest {
 
     function testOnlyRegisteredPayeesCanBeApproved() public {
         vm.expectRevert(abi.encodeWithSelector(ClearedBook.UnknownPayee.selector, bytes32("P-1")));
-        book.approveBills(one(claim("P-1", POISON, 1)));
+        book.approveBills(bills1(bill("P-1", POISON, 1)));
     }
 
     function testRefCannotBeApprovedTwice() public {
@@ -171,22 +184,53 @@ contract ClearedBookTest {
     }
 
     function testInvalidBillFieldsRevert() public {
-        ClearedBook.Claim memory c = claim("X", VENDOR, 0);
+        ClearedBook.BillInput memory c = bill("X", VENDOR, 0);
         vm.expectRevert(abi.encodeWithSelector(ClearedBook.InvalidBill.selector, bytes32("X")));
-        book.approveBills(one(c));
-        c = claim(bytes32(0), VENDOR, 1);
+        book.approveBills(bills1(c));
+        c = bill(bytes32(0), VENDOR, 1);
         vm.expectRevert(abi.encodeWithSelector(ClearedBook.InvalidBill.selector, bytes32(0)));
-        book.approveBills(one(c));
-        c = claim("Y", VENDOR, 1);
+        book.approveBills(bills1(c));
+        c = bill("Y", VENDOR, 1);
         c.invoiceHash = bytes32(0);
         vm.expectRevert(abi.encodeWithSelector(ClearedBook.InvalidBill.selector, bytes32("Y")));
-        book.approveBills(one(c));
+        book.approveBills(bills1(c));
+    }
+
+    function testOneInvoiceBacksOneBill() public {
+        approve("NDS-0142", 250_000);
+        ClearedBook.BillInput memory again = bill("NDS-0142-B", VENDOR, 250_000);
+        again.invoiceHash = INVOICE;
+        vm.expectRevert(abi.encodeWithSelector(ClearedBook.DuplicateInvoice.selector, bytes32("NDS-0142-B")));
+        book.approveBills(bills1(again));
+        require(book.refForInvoice(INVOICE) == bytes32("NDS-0142"));
+    }
+
+    function testBillWaitsForItsDueTime() public {
+        ClearedBook.BillInput memory b = bill("DUE-1", VENDOR, 100_000);
+        b.payAfter = uint64(block.timestamp + 3 days);
+        book.approveBills(bills1(b));
+        require(reason(claim("DUE-1", VENDOR, 100_000)) == ClearedBook.Reason.NotDue);
+        require(settleAs(AGENT, claim("DUE-1", VENDOR, 100_000)) == 0);
+        vm.warp(block.timestamp + 3 days);
+        require(settleAs(AGENT, claim("DUE-1", VENDOR, 100_000)) == 1);
+    }
+
+    function testOversizedNameIsRefusedPerRowNotPerBatch() public {
+        approve("A", 100_000);
+        ClearedBook.Claim[] memory a = new ClearedBook.Claim[](2);
+        a[0] = claim("A", VENDOR, 100_000);
+        a[1] = claim("B", POISON, 1);
+        a[1].name = string(new bytes(161));
+        vm.prank(AGENT);
+        require(book.settle(a) == 1);
+        require(reason(a[1]) == ClearedBook.Reason.InvalidClaim);
+        require(token.balanceOf(VENDOR) == 100_000);
     }
 
     function testOnlyOwnerApprovesAndConfigures() public {
         vm.prank(AGENT);
         vm.expectRevert(ClearedBook.Unauthorized.selector);
-        book.approveBills(one(claim("NDS-0142", VENDOR, 1)));
+        book.approveBills(bills1(bill("NDS-0142", VENDOR, 1)));
         vm.prank(AGENT);
         vm.expectRevert(ClearedBook.Unauthorized.selector);
         book.configureAgent(STRANGER, uint64(block.timestamp + 1));
@@ -234,7 +278,7 @@ contract ClearedBookTest {
     function testNewPayeeWaitsOutTheHold() public {
         registry.register("Fresh Vendor", POISON, bytes32(0));
         ClearedBook.Claim memory c = ClearedBook.Claim("FV-1", "Fresh Vendor", POISON, 100_000, INVOICE);
-        book.approveBills(one(c));
+        book.approveBills(bills1(ClearedBook.BillInput("FV-1", "Fresh Vendor", POISON, 100_000, INVOICE, 0)));
         require(reason(c) == ClearedBook.Reason.PayeeOnHold);
         vm.warp(block.timestamp + 1 days);
         require(reason(c) == ClearedBook.Reason.None);
@@ -243,9 +287,9 @@ contract ClearedBookTest {
     function testRegistryChangeAfterApprovalBlocksPayment() public {
         approve("NDS-0142", 250_000);
         registry.register(NAME, POISON, bytes32(0));
-        require(reason(claim("NDS-0142", VENDOR, 250_000)) == ClearedBook.Reason.NameMismatch);
+        require(reason(claim("NDS-0142", VENDOR, 250_000)) == ClearedBook.Reason.VendorChanged);
         registry.remove(NAME);
-        require(reason(claim("NDS-0142", VENDOR, 250_000)) == ClearedBook.Reason.NameMismatch);
+        require(reason(claim("NDS-0142", VENDOR, 250_000)) == ClearedBook.Reason.VendorChanged);
     }
 
     function testDailyLimitAndBalance() public {
@@ -281,7 +325,7 @@ contract ClearedBookTest {
         vm.expectRevert(ClearedBook.InvalidBatch.selector);
         book.settle(new ClearedBook.Claim[](51));
         vm.expectRevert(ClearedBook.InvalidBatch.selector);
-        book.approveBills(new ClearedBook.Claim[](0));
+        book.approveBills(new ClearedBook.BillInput[](0));
     }
 
     function testConfigValidation() public {
@@ -305,17 +349,17 @@ contract ClearedBookTest {
         evil.deposit(1e6);
         evil.configureAgent(AGENT, uint64(block.timestamp + 1 days));
         evil.configureAgent(address(bad), uint64(block.timestamp + 1 days));
-        evil.approveBills(one(claim("A", VENDOR, 100_000)));
+        evil.approveBills(bills1(bill("A", VENDOR, 100_000)));
         bad.arm(evil, claim("A", VENDOR, 100_000));
         vm.prank(AGENT);
         vm.expectRevert(ClearedBook.TransferFailed.selector);
         evil.settle(one(claim("A", VENDOR, 100_000)));
     }
 
-    function testFuzzOnlyExactClaimPays(address payee, uint256 amount, bytes32 inv) public {
+    function testFuzzOnlyExactClaimPays(address payee, uint256 amount, bytes32 hash) public {
         approve("F", 250_000);
-        ClearedBook.Claim memory c = ClearedBook.Claim("F", NAME, payee, amount, inv);
-        bool exact = payee == VENDOR && amount == 250_000 && inv == INVOICE;
+        ClearedBook.Claim memory c = ClearedBook.Claim("F", NAME, payee, amount, hash);
+        bool exact = payee == VENDOR && amount == 250_000 && hash == inv("F");
         settleAs(AGENT, c);
         require((token.balanceOf(VENDOR) == 250_000) == exact);
     }

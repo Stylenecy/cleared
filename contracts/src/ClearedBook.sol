@@ -40,8 +40,10 @@ contract ClearedBook {
         NameChanged,
         AmountChanged,
         InvoiceChanged,
-        NameMismatch,
+        VendorChanged,
         PayeeOnHold,
+        NotDue,
+        InvalidClaim,
         Frozen,
         DailyLimit,
         InsufficientBalance
@@ -52,9 +54,20 @@ contract ClearedBook {
         address payee;
         uint256 amount;
         bytes32 invoiceHash;
+        uint64 payAfter;
         uint64 approvedAt;
         uint64 paidAt;
         Status status;
+    }
+
+    /// What the owner approves: the bill plus the earliest time it may be paid.
+    struct BillInput {
+        bytes32 ref;
+        string name;
+        address payee;
+        uint256 amount;
+        bytes32 invoiceHash;
+        uint64 payAfter;
     }
 
     /// What an agent claims it read from an invoice.
@@ -67,6 +80,8 @@ contract ClearedBook {
     }
 
     mapping(bytes32 => Bill) private bills;
+    /// One invoice document can back only one bill.
+    mapping(bytes32 => bytes32) public refForInvoice;
     mapping(address => uint64) public agentExpiresAt;
     uint256 public approvedCount;
     uint256 public paidCount;
@@ -75,6 +90,7 @@ contract ClearedBook {
     error InvalidConfig();
     error InvalidBill(bytes32 ref);
     error UnknownPayee(bytes32 ref);
+    error DuplicateInvoice(bytes32 ref);
     error InvalidBatch();
     error TransferFailed();
     error Reentrancy();
@@ -83,7 +99,9 @@ contract ClearedBook {
     event AgentRevoked(address indexed agent);
     event FreezeChanged(bool frozen);
     event DailyLimitChanged(uint256 limit);
-    event BillApproved(bytes32 indexed ref, address indexed payee, uint256 amount, bytes32 invoiceHash, string name);
+    event BillApproved(
+        bytes32 indexed ref, address indexed payee, uint256 amount, bytes32 invoiceHash, uint64 payAfter, string name
+    );
     event BillCancelled(bytes32 indexed ref);
     event Paid(bytes32 indexed ref, address indexed payee, uint256 amount, bytes32 invoiceHash, address indexed agent);
     event Rejected(bytes32 indexed ref, address indexed agent, Reason reason, address payee, uint256 amount);
@@ -110,22 +128,25 @@ contract ClearedBook {
 
     // ----- owner -----
 
-    /// Approve what is owed. Only payees that are already in the registry can be
-    /// put on the book; the 24-hour hold for new payees still applies at payment.
-    function approveBills(Claim[] calldata items) external onlyOwner {
+    /// Approve what is owed, usually a batch already approved in the treasury's
+    /// own workflow. Only payees already in the registry can be put on the book;
+    /// the 24-hour hold for new payees still applies at payment.
+    function approveBills(BillInput[] calldata items) external onlyOwner {
         if (items.length == 0 || items.length > MAX_ITEMS) revert InvalidBatch();
         for (uint256 i; i < items.length; ++i) {
-            Claim calldata c = items[i];
+            BillInput calldata c = items[i];
             if (
                 c.ref == bytes32(0) || c.amount == 0 || c.payee == address(0) || c.invoiceHash == bytes32(0)
                     || bytes(c.name).length == 0 || bytes(c.name).length > MAX_NAME
                     || bills[c.ref].status != Status.None
             ) revert InvalidBill(c.ref);
+            if (refForInvoice[c.invoiceHash] != bytes32(0)) revert DuplicateInvoice(c.ref);
             if (!registry.isVerified(c.name, c.payee)) revert UnknownPayee(c.ref);
             bills[c.ref] =
-                Bill(c.name, c.payee, c.amount, c.invoiceHash, uint64(block.timestamp), 0, Status.Approved);
+                Bill(c.name, c.payee, c.amount, c.invoiceHash, c.payAfter, uint64(block.timestamp), 0, Status.Approved);
+            refForInvoice[c.invoiceHash] = c.ref;
             ++approvedCount;
-            emit BillApproved(c.ref, c.payee, c.amount, c.invoiceHash, c.name);
+            emit BillApproved(c.ref, c.payee, c.amount, c.invoiceHash, c.payAfter, c.name);
         }
     }
 
@@ -176,7 +197,6 @@ contract ClearedBook {
         if (claims.length == 0 || claims.length > MAX_ITEMS) revert InvalidBatch();
         for (uint256 i; i < claims.length; ++i) {
             Claim calldata c = claims[i];
-            if (bytes(c.name).length > MAX_NAME) revert InvalidBatch();
             Reason reason = _reason(c);
             if (reason != Reason.None) {
                 emit Rejected(c.ref, msg.sender, reason, c.payee, c.amount);
@@ -210,6 +230,7 @@ contract ClearedBook {
 
     function _reason(Claim calldata c) private view returns (Reason) {
         if (frozen) return Reason.Frozen;
+        if (bytes(c.name).length > MAX_NAME) return Reason.InvalidClaim;
         Bill storage b = bills[c.ref];
         if (b.status == Status.None) return Reason.NotApproved;
         if (b.status == Status.Paid) return Reason.AlreadyPaid;
@@ -219,8 +240,9 @@ contract ClearedBook {
         if (c.amount != b.amount) return Reason.AmountChanged;
         if (c.invoiceHash != b.invoiceHash) return Reason.InvoiceChanged;
         // The registry can change after approval (removed or re-pointed payee).
-        if (!registry.isVerified(b.name, b.payee)) return Reason.NameMismatch;
+        if (!registry.isVerified(b.name, b.payee)) return Reason.VendorChanged;
         if (registry.holdRemaining(b.name, b.payee) > 0) return Reason.PayeeOnHold;
+        if (block.timestamp < b.payAfter) return Reason.NotDue;
         uint256 spentToday = dailySpent[block.timestamp / 1 days];
         if (spentToday >= dailyLimit || b.amount > dailyLimit - spentToday) return Reason.DailyLimit;
         if (b.amount > token.balanceOf(address(this))) return Reason.InsufficientBalance;
