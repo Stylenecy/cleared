@@ -1,29 +1,18 @@
 import { describe, expect, it } from "vitest";
-import {
-  encodeAbiParameters,
-  encodeEventTopics,
-  parseAbi,
-  toHex,
-  type Address,
-  type Hex,
-} from "viem";
+import { encodeAbiParameters, encodeEventTopics, stringToHex, toHex, type Address, type Hex } from "viem";
 import { bookAbi } from "@cleared/sdk";
-import { buildBook, closeCsv, refLabel, type RawLog } from "../web/lib/book";
+import { buildBook, closeCsv, originOf, refLabel, type RawLog, type StateBill } from "../web/lib/book";
+import { BILLS, DOCUMENTS, documentHash, inboxFor } from "../web/lib/inbox";
 
-const BOOK = "0x00000000000000000000000000000000000b00c0" as Address;
-const TOKEN = "0x456569838f1d43009A91ebA4263147Afd7233483" as Address;
+const BOOK = "0x7d19730e3b63ea748a1741ba99a2e94a3d4a6f74" as Address;
 const VENDOR = "0x166F4C0Ffa36b44204374aA51E2cae4C8e151d5A" as Address;
 const POISON = "0x166F5022A68693C76082fEa29649e06d719b1d5A" as Address;
 const AGENT = "0xAb431A21Ea92BE58691e9F2BF6eDB6Ec124AA95E" as Address;
-const OWNER = "0xEDaDfbfe8A02a70990e04a65A6fd9802ADe691bD" as Address;
 const ref = (s: string) => toHex(s, { size: 32 });
 const tx = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as Hex;
-const transfer = parseAbi([
-  "event Transfer(address indexed from, address indexed to, uint256 value)",
-]);
 
 let index = 0;
-function bookLog(block: number, hash: Hex, eventName: string, args: Record<string, unknown>, data: Hex): RawLog {
+function log(block: number, hash: Hex, eventName: "Paid" | "Rejected", args: Record<string, unknown>, data: Hex): RawLog {
   return {
     address: BOOK,
     blockNumber: BigInt(block),
@@ -34,117 +23,97 @@ function bookLog(block: number, hash: Hex, eventName: string, args: Record<strin
     data,
   };
 }
-function tokenLog(block: number, hash: Hex, from: Address, to: Address, value: bigint): RawLog {
-  return {
-    address: TOKEN,
-    blockNumber: BigInt(block),
-    transactionHash: hash,
-    logIndex: index++,
-    topics: encodeEventTopics({ abi: transfer, eventName: "Transfer", args: { from, to } }) as Hex[],
-    data: encodeAbiParameters([{ type: "uint256" }], [value]),
-  };
-}
-const approved = (block: number, hash: Hex, r: string, payee: Address, amount: bigint) =>
-  bookLog(
-    block,
-    hash,
-    "BillApproved",
-    { ref: ref(r), payee },
-    encodeAbiParameters(
-      [{ type: "uint256" }, { type: "bytes32" }, { type: "uint64" }, { type: "string" }],
-      [amount, ref(`inv-${r}`), 0n, "Northwind Design Studio"],
-    ),
-  );
-const paid = (block: number, hash: Hex, r: string, payee: Address, amount: bigint) =>
-  bookLog(
-    block,
-    hash,
-    "Paid",
-    { ref: ref(r), payee, agent: AGENT },
-    encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [amount, ref(`inv-${r}`)]),
-  );
-const rejected = (block: number, hash: Hex, r: string, reason: number, payee: Address, amount: bigint) =>
-  bookLog(
-    block,
-    hash,
-    "Rejected",
-    { ref: ref(r), agent: AGENT },
-    encodeAbiParameters(
-      [{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "bytes32" }],
-      [reason, payee, amount, ref(`inv-${r}`)],
-    ),
-  );
+const rejected = (block: number, hash: Hex, r: Hex, reason: number, payee: Address, amount: bigint) =>
+  log(block, hash, "Rejected", { ref: r, agent: AGENT }, encodeAbiParameters(
+    [{ type: "uint8" }, { type: "address" }, { type: "uint256" }, { type: "bytes32" }],
+    [reason, payee, amount, ref("x")],
+  ));
+const paid = (block: number, hash: Hex, r: Hex, amount: bigint) =>
+  log(block, hash, "Paid", { ref: r, payee: VENDOR, agent: AGENT }, encodeAbiParameters([{ type: "uint256" }, { type: "bytes32" }], [amount, ref("inv")]));
+const bill = (r: string, amount: bigint, status: number, paidBlock = 0n): StateBill => ({
+  ref: ref(r),
+  name: "Northwind Design Studio",
+  payee: VENDOR,
+  amount,
+  invoiceHash: ref(`inv-${r}`),
+  payAfter: 1796000000n,
+  approvedAt: 1795000000n,
+  paidAt: paidBlock ? 1796000100n : 0n,
+  paidBlock,
+  status,
+});
 
-describe("bill book reconstruction", () => {
-  const logs: RawLog[] = [
-    tokenLog(10, tx(1), OWNER, BOOK, 2_000_000n),
-    approved(11, tx(2), "NDS-0142", VENDOR, 250_000n),
-    approved(11, tx(2), "LLA-2201", VENDOR, 180_000n),
-    rejected(12, tx(3), "NDS-0142", 6, VENDOR, 500_000n),
-    rejected(12, tx(3), "FAKE-1", 1, POISON, 9_000_000n),
-    paid(13, tx(4), "NDS-0142", VENDOR, 250_000n),
-    tokenLog(13, tx(4), BOOK, VENDOR, 250_000n),
-    bookLog(14, tx(5), "BillCancelled", { ref: ref("LLA-2201") }, "0x"),
+describe("bill book from contract state", () => {
+  const bills = [bill("NDS-0142", 250_000n, 2, 13n), bill("KEY-2027", 300_000n, 1), bill("LLA-2201", 180_000n, 3)];
+  const logs = [
+    paid(13, tx(4), ref("NDS-0142"), 250_000n),
+    rejected(14, tx(5), ref("KEY-2027"), 6, VENDOR, 600_000n),
+    rejected(15, tx(6), stringToHex("visit evil.example now", { size: 32 }), 1, POISON, 9_000_000n),
+    rejected(16, tx(7), ref("NDS-0143"), 4, POISON, 120_000n),
   ];
-  const state = buildBook(BOOK, TOKEN, logs);
+  const origins = { [tx(5)]: "web", [tx(6)]: "direct", [tx(7)]: "clerk" } as const;
+  const totals = { deposited: 2_000_000n, withdrawn: 0n, paid: 250_000n, balance: 1_750_000n };
+  const state = buildBook(BOOK, bills, logs, origins, totals);
 
-  it("tracks each approved bill to paid, owed or cancelled", () => {
+  it("takes status from state and receipts from logs", () => {
     expect(state.bills.map((b) => [b.ref, b.status, b.amount])).toEqual([
-      ["LLA-2201", "Cancelled", "0.18"],
       ["NDS-0142", "Paid", "0.25"],
+      ["KEY-2027", "Owed", "0.30"],
+      ["LLA-2201", "Cancelled", "0.18"],
     ]);
-    const nds = state.bills.find((b) => b.ref === "NDS-0142")!;
-    expect(nds.paidTx).toBe(tx(4));
-    expect(nds.refused).toBe(1);
+    expect(state.bills[0].paidTx).toBe(tx(4));
+    expect(state.bills[1].refused).toBe(1);
   });
 
-  it("keeps refused claims as attempt history with plain reasons", () => {
-    expect(state.attempts.map((a) => [a.ref, a.reason, a.amount])).toEqual([
-      ["FAKE-1", "Not on the approved bill list", "9.00"],
-      ["NDS-0142", "Amount differs from the approved bill", "0.50"],
+  it("separates Clerk's exceptions from public attempts", () => {
+    expect(state.exceptions.map((a) => a.reason)).toEqual(["Address differs from the approved bill"]);
+    expect(state.publicAttempts.map((a) => [a.origin, a.reason])).toEqual([
+      ["direct", "Not on the approved bill list"],
+      ["web", "Amount differs from the approved bill"],
     ]);
   });
 
-  it("explains every token transfer out of the book", () => {
-    expect(state.outflows).toEqual([
-      expect.objectContaining({ matched: "bill", ref: "NDS-0142", amount: "0.25" }),
-    ]);
-    expect(state.summary).toMatchObject({
-      approved: 2,
-      paid: 1,
-      open: 0,
-      cancelled: 1,
-      refused: 2,
-      deposited: "2.00",
-      paidOut: "0.25",
-      unexplainedOut: "0.00",
-    });
+  it("never shows an attacker-chosen reference as text", () => {
+    const stranger = state.publicAttempts.find((a) => a.origin === "direct")!;
+    expect(stranger.known).toBe(false);
+    expect(stranger.ref).not.toContain("evil");
+    expect(stranger.ref).toMatch(/^0x[0-9a-f]{8}…[0-9a-f]{4}$/);
   });
 
-  it("flags a transfer out that no book event explains", () => {
-    const odd = buildBook(BOOK, TOKEN, [...logs, tokenLog(20, tx(9), BOOK, POISON, 1n)]);
-    expect(odd.summary.unexplainedOut).toBe("0.000001");
-    expect(odd.outflows[0]).toMatchObject({ matched: "unexplained", to: POISON.toLowerCase() });
-  });
-
-  it("ignores logs from other contracts", () => {
-    const other = { ...logs[1], address: "0x0000000000000000000000000000000000000001" };
-    expect(buildBook(BOOK, TOKEN, [other]).bills).toEqual([]);
+  it("checks the book equation", () => {
+    expect(state.summary).toMatchObject({ approved: 3, paid: 1, owed: 1, cancelled: 1, refused: 3, leftWithoutBill: "0.00", balance: "1.75" });
+    const short = buildBook(BOOK, bills, logs, origins, { ...totals, balance: 1_749_999n });
+    expect(short.summary.leftWithoutBill).toBe("0.000001");
   });
 
   it("exports a month-end CSV that a spreadsheet cannot execute", () => {
     const csv = closeCsv(state);
     const lines = csv.trim().split("\r\n");
-    expect(lines[0]).toContain('"bill_ref"');
-    expect(lines).toHaveLength(1 + 2 + 2);
+    expect(lines).toHaveLength(1 + 3 + 3);
     expect(csv).toContain('"Paid exactly as approved"');
     expect(csv).toContain(`/tx/${tx(4)}`);
     const evil = closeCsv({ ...state, bills: [{ ...state.bills[0], name: "=HYPERLINK(1)" }] });
     expect(evil).toContain(`"'=HYPERLINK(1)"`);
   });
 
-  it("labels bytes32 references as text when they are text", () => {
+  it("reads origin tags and bytes32 labels", () => {
+    expect(originOf(`0xabcd${stringToHex("cleared:clerk").slice(2)}`)).toBe("clerk");
+    expect(originOf(`0xabcd${stringToHex("cleared:web").slice(2)}`)).toBe("web");
+    expect(originOf("0xabcd")).toBe("direct");
     expect(refLabel(ref("NDS-0142"))).toBe("NDS-0142");
-    expect(refLabel(`0x${"ff".repeat(32)}`)).toBe(`0x${"ff".repeat(32)}`);
+  });
+});
+
+describe("Clerk's inbox", () => {
+  it("approved documents are exactly what the book commits to", () => {
+    for (const b of BILLS) expect(DOCUMENTS[b.approved]).toContain(`Reference: ${b.ref}`);
+    expect(new Set(BILLS.map((b) => documentHash(b.approved))).size).toBe(BILLS.length);
+  });
+  it("the wallet-change email sits in the inbox until Ledgerline re-sends the original", () => {
+    const before = inboxFor("LLA-2201", Date.parse("2026-12-02T03:00:00Z") / 1000)!;
+    const after = inboxFor("LLA-2201", Date.parse("2026-12-05T03:00:00Z") / 1000)!;
+    expect(before.doc).toBe("LLA-2201-wallet-change");
+    expect(before.text).toContain("0xEa09D102636305ec8B3F41729803CF2a29A09E1E");
+    expect(after.doc).toBe("LLA-2201");
   });
 });

@@ -95,7 +95,8 @@ export default function Key() {
         </div>
         {book?.publicAgent && (
           <p className="key-address">
-            Address <Address value={book.publicAgent} /> · its wallet holds only gas. Never publish a key that holds funds.
+            Address <Address value={book.publicAgent} /> · its wallet holds only testnet gas. Transactions from this key
+            outside the Cleared book are not ours. Never publish a key that holds funds.
           </p>
         )}
       </Card>
@@ -149,16 +150,20 @@ export default function Key() {
       {book && (
         <section className="close-totals" aria-label="Public record">
           <Card>
-            <span className="close-label">Refused claims</span>
-            <strong>{book.summary.refused}</strong>
+            <span className="close-label">Public attempts refused</span>
+            <strong>{book.publicAttempts.length}</strong>
           </Card>
           <Card>
             <span className="close-label">Bills paid exactly as approved</span>
             <strong>{book.summary.paid}</strong>
           </Card>
-          <Card className={book.summary.unexplainedOut === "0.00" ? "close-balanced" : "close-unbalanced"}>
-            <span className="close-label">tUSD8 moved outside the bill book</span>
-            <strong>{book.summary.unexplainedOut}</strong>
+          <Card className={book.summary.leftWithoutBill === "0.00" ? "close-balanced" : "close-unbalanced"}>
+            <span className="close-label">tUSD8 that left without a bill</span>
+            <strong>{book.summary.leftWithoutBill}</strong>
+          </Card>
+          <Card>
+            <span className="close-label">Gas left in the key's wallet (the only thing you can take)</span>
+            <strong>{book.publicAgentGas ?? "?"}</strong>
           </Card>
         </section>
       )}

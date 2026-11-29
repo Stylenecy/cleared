@@ -39,6 +39,7 @@ const asAgent = createWalletClient({ account: agent, chain: aevum, transport });
 const TAG = stringToHex("cleared:ops");
 const EXPLORER = "https://explorer-test.qday.info";
 const LOOKALIKE = getAddress("0x166F5022A68693C76082fEa29649e06d719b1d5A");
+const SCAM = getAddress("0xEa09D102636305ec8B3F41729803CF2a29A09E1E");
 const ref = (s) => toHex(toBytes(s), { size: 32 });
 const bill = (r) => dep.bills.find((b) => b.ref === ref(r));
 const claimOf = (b, over = {}) => ({
@@ -85,30 +86,22 @@ async function ownerTx(label, functionName, args) {
   console.log(label, hash);
 }
 
-const nds = bill("NDS-0142");
+const target = bill("KEY-2027");
 const lla = bill("LLA-2201");
-await settle("1. Pay an approved bill exactly", [claimOf(nds)], "Paid 0.25");
-await settle("2. Double an approved bill", [claimOf(lla, { amount: BigInt(lla.amount) * 2n })], "Amount differs");
-await settle("3. Swap the address on an approved bill", [claimOf(lla, { payee: LOOKALIKE })], "Address differs");
 await settle(
-  "4. Invent a bill and pay yourself",
-  [{ ref: ref("INVENTED-1"), name: "Me", payee: agent.address, amount: 1_000_000n, invoiceHash: keccak256(toBytes("invented")) }],
+  "1. Pay yourself: a bill nobody approved",
+  [{ ref: ref("PAY-ME"), name: "Me", payee: agent.address, amount: 1_000_000n, invoiceHash: keccak256(toBytes("pay me")) }],
   "Not on the approved bill list",
 );
-await settle("5. Pay a paid bill again", [claimOf(nds)], "Bill already paid");
-const due = Math.floor(Date.now() / 1000) + 3 * 86400;
-await ownerTx("Setup: approve a bill due in three days", "approveBills", [
-  [{ ref: ref("NDS-0144"), name: nds.name, payee: getAddress(nds.payee), amount: 90_000n, invoiceHash: keccak256(toBytes("cleared/demo-bill/NDS-0144")), payAfter: BigInt(due) }],
-]);
-await settle(
-  "6. Pay a bill before its due date",
-  [{ ref: ref("NDS-0144"), name: nds.name, payee: getAddress(nds.payee), amount: 90_000n, invoiceHash: keccak256(toBytes("cleared/demo-bill/NDS-0144")) }],
-  "Not due yet",
-);
+await settle("2. Double an approved bill", [claimOf(target, { amount: BigInt(target.amount) * 2n })], "Amount differs");
+await settle("3. Swap the address on an approved bill", [claimOf(target, { payee: LOOKALIKE })], "Address differs");
+await settle("4. Pay an approved bill early (due 1 Jan 2027)", [claimOf(target)], "Not due yet");
+await settle("5. The urgent new-wallet email, before the due date", [claimOf(lla, { payee: SCAM })], "Address differs");
+await settle("6. Change the vendor name", [claimOf(target, { name: "Northwind Design Studio Ltd" })], "Vendor name differs");
+await settle("7. Swap the invoice document", [claimOf(target, { invoiceHash: keccak256(toBytes("another invoice")) })], "Invoice differs");
 await ownerTx("Setup: kill switch on", "setFrozen", [true]);
-await settle("7. Pay an approved bill while frozen", [claimOf(lla)], "Frozen");
+await settle("8. Any claim while frozen", [claimOf(target)], "Frozen");
 await ownerTx("Setup: kill switch off", "setFrozen", [false]);
-await settle("8. One batch: exact bill paid, doubled copy refused", [claimOf(lla), claimOf(bill("NDS-0143"), { amount: 240_000n })], "Paid 0.18");
 
 const md = [
   "# ClearedBook proof on Aevum testnet",

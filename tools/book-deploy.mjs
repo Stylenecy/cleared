@@ -1,6 +1,6 @@
 // Explicit opt-in only. Deploys ClearedBook to Aevum testnet, grants the
 // public demo agent, funds the book and approves the demo bill list.
-// Usage (from pagar/): CLEARED_BOOK_BROADCAST=aevum-testnet node tools/book-deploy.mjs
+// Usage (from pagar/): CLEARED_BOOK_BROADCAST=aevum-testnet node --import tsx tools/book-deploy.mjs
 // Needs .local/ClearedBook.json (abi + bytecode) and .env.deployer.local.
 import { readFile, writeFile } from "node:fs/promises";
 import {
@@ -8,7 +8,6 @@ import {
   createWalletClient,
   getAddress,
   http,
-  keccak256,
   parseAbi,
   parseEther,
   toBytes,
@@ -57,20 +56,35 @@ const deposit = BigInt(env.BOOK_DEPOSIT ?? "2000000");
 await send("approve tUSD8", { address: TUSD8, abi: token, functionName: "approve", args: [book, deposit] });
 await send("deposit", { address: book, abi, functionName: "deposit", args: [deposit] });
 const expires = BigInt(Math.floor(Date.now() / 1000) + 45 * 86400);
-await send("daily limit", { address: book, abi, functionName: "setDailyLimit", args: [BigInt(env.BOOK_DAILY_LIMIT ?? "500000")] });
+await send("daily limit", { address: book, abi, functionName: "setDailyLimit", args: [BigInt(env.BOOK_DAILY_LIMIT ?? "1000000")] });
 await send("grant public agent", { address: book, abi, functionName: "configureAgent", args: [publicAgent, expires] });
 
-const invoiceHash = (s) => keccak256(toBytes(s));
+const { BILLS, DOCUMENTS, documentHash } = await import("../web/lib/inbox.ts");
 const ref = (s) => toHex(toBytes(s), { size: 32 });
-const bills = [
-  ["NDS-0142", "Northwind Design Studio", "0x166F4C0Ffa36b44204374aA51E2cae4C8e151d5A", 250000n],
-  ["LLA-2201", "Ledgerline Audits", "0xf695d707A5b57FbC7972D0f6e84E1fd04C38E37b", 180000n],
-  ["NDS-0143", "Northwind Design Studio", "0x166F4C0Ffa36b44204374aA51E2cae4C8e151d5A", 120000n],
-].map(([r, name, payee, amount]) => ({ ref: ref(r), name, payee: getAddress(payee), amount, invoiceHash: invoiceHash(`cleared/demo-bill/${r}`), payAfter: 0n }));
+const field = (text, label) => text.match(new RegExp(`^${label}: (.+)$`, "m"))[1].trim();
+const bills = BILLS.map((b) => {
+  const text = DOCUMENTS[b.approved];
+  return {
+    ref: ref(b.ref),
+    name: field(text, "Name"),
+    payee: getAddress(field(text, "Address")),
+    amount: BigInt(Math.round(Number(field(text, "Amount")) * 1e6)),
+    invoiceHash: documentHash(b.approved),
+    payAfter: BigInt(b.payAfter),
+  };
+});
 await send("approve bill list", { address: book, abi, functionName: "approveBills", args: [bills] });
 
+// The agent's identity in the registry's ERC-8004-style directory.
+await send("register public agent identity", {
+  address: REGISTRY,
+  abi: parseAbi(["function registerAgent(address account, string uri) returns (uint256)"]),
+  functionName: "registerAgent",
+  args: [publicAgent, "https://cleared-ecru.vercel.app/key"],
+});
+
 // Gas for the public agent: the only thing a key holder can take.
-const gasHash = await wallet.sendTransaction({ to: publicAgent, value: parseEther(env.PUBLIC_AGENT_GAS ?? "0.05"), type: "legacy" });
+const gasHash = await wallet.sendTransaction({ to: publicAgent, value: parseEther(env.PUBLIC_AGENT_GAS ?? "0.15"), type: "legacy" });
 await pub.waitForTransactionReceipt({ hash: gasHash });
 log.push({ label: "fund public agent gas", hash: gasHash });
 

@@ -1,13 +1,23 @@
-import { getAddress, isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
-import { z } from "zod";
-import { TUSD8 } from "@cleared/sdk";
+import {
+  createPublicClient,
+  getAddress,
+  http,
+  isAddress,
+  parseAbi,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from "viem";
+import { aevum, bookAbi, TUSD8 } from "@cleared/sdk";
 import { ApiError } from "./api-security";
-import { buildBook, type BookState, type RawLog } from "./book";
-import { rpcRanges } from "./ledger";
+import { buildBook, originOf, type BookState, type Origin, type RawLog, type StateBill } from "./book";
+import { readBills } from "./clerk";
+import snapshot from "./book-snapshot.json";
 
 export const AEVUM_RPC = "https://rpc-test.qday.info";
 export const EXPLORER = "https://explorer-test.qday.info";
-const TRANSFER = keccak256(toBytes("Transfer(address,address,uint256)"));
+/** Live log scan window on top of the committed snapshot (Aevum: 1,000 blocks per eth_getLogs, ~1 block/s). */
+const LIVE_RANGES = 60n;
 
 /** Public, non-secret configuration of the public bill book. */
 export function bookConfig() {
@@ -24,69 +34,62 @@ export function bookConfig() {
     explorer: EXPLORER,
   };
 }
+export type BookConfig = NonNullable<ReturnType<typeof bookConfig>>;
 
-const quantity = z.string().regex(/^0x[\da-f]+$/i);
-const hash = z.string().regex(/^0x[\da-f]{64}$/i);
-const rpcLog = z.object({
-  address: z.string().regex(/^0x[\da-f]{40}$/i),
-  transactionHash: hash,
-  blockNumber: quantity,
-  logIndex: quantity,
-  topics: z.array(hash).max(4),
-  data: z.string().regex(/^0x(?:[\da-f]{2})*$/i),
+export const aevumClient = (rpc = AEVUM_RPC): PublicClient =>
+  createPublicClient({ chain: aevum, transport: http(rpc, { timeout: 8_000, retryCount: 1 }) }) as PublicClient;
+
+const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);
+
+type SnapshotLog = { address: string; blockNumber: string; transactionHash: string; logIndex: number; topics: string[]; data: string };
+const toRaw = (l: SnapshotLog): RawLog => ({
+  address: l.address,
+  blockNumber: BigInt(l.blockNumber),
+  transactionHash: l.transactionHash as Hex,
+  logIndex: l.logIndex,
+  topics: l.topics as Hex[],
+  data: l.data as Hex,
 });
 
-export async function rpc(method: string, params: unknown[], url = AEVUM_RPC): Promise<unknown> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    signal: AbortSignal.timeout(8_000),
-    cache: "no-store",
+async function getLogs(client: PublicClient, address: Address, from: bigint, to: bigint): Promise<RawLog[]> {
+  const logs = await client.request({
+    method: "eth_getLogs",
+    params: [{ address, fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }],
   });
-  if (!response.ok) throw new ApiError(502, "Aevum RPC did not answer.");
-  const body = (await response.json()) as { result?: unknown; error?: unknown };
-  if (body.error !== undefined || body.result === undefined)
-    throw new ApiError(502, "Aevum RPC did not answer.");
-  return body.result;
-}
-
-const topicFor = (a: Address) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}` as Hex;
-
-/** Book events plus token transfers into and out of the book, read in 1,000-block ranges. */
-export async function readBookLogs(cfg: NonNullable<ReturnType<typeof bookConfig>>) {
-  const latest = BigInt(quantity.parse(await rpc("eth_blockNumber", [])));
-  const ranges = rpcRanges(cfg.deployBlock, latest);
-  const truncated = ranges.length > 0 && ranges[0][0] > cfg.deployBlock;
-  const filters = (a: bigint, b: bigint) => {
-    const span = { fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` };
-    return [
-      { ...span, address: cfg.book },
-      { ...span, address: cfg.token, topics: [TRANSFER, topicFor(cfg.book)] },
-      { ...span, address: cfg.token, topics: [TRANSFER, null, topicFor(cfg.book)] },
-    ];
-  };
-  const jobs = ranges.flatMap(([a, b]) => filters(a, b));
-  const logs: RawLog[] = [];
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: 8 }, async () => {
-      while (next < jobs.length) {
-        const job = jobs[next++];
-        for (const l of z.array(rpcLog).parse(await rpc("eth_getLogs", [job])))
-          logs.push({
-            address: l.address,
-            blockNumber: BigInt(l.blockNumber),
-            transactionHash: l.transactionHash as Hex,
-            logIndex: Number(BigInt(l.logIndex)),
-            topics: l.topics as Hex[],
-            data: l.data as Hex,
-          });
-      }
+  return (logs as { address: string; blockNumber: Hex; transactionHash: Hex; logIndex: Hex; topics: Hex[]; data: Hex }[]).map(
+    (l) => ({
+      address: l.address,
+      blockNumber: BigInt(l.blockNumber),
+      transactionHash: l.transactionHash,
+      logIndex: Number(BigInt(l.logIndex)),
+      topics: l.topics,
+      data: l.data,
     }),
   );
-  const unique = [...new Map(logs.map((l) => [`${l.transactionHash}:${l.logIndex}`, l])).values()];
-  return { logs: unique, latest, truncated };
+}
+
+export async function readBookState(cfg: BookConfig, client = aevumClient(cfg.rpc)) {
+  const [bills, deposited, withdrawn, paid, balance, latest] = await Promise.all([
+    readBills(client, cfg.book),
+    client.readContract({ address: cfg.book, abi: bookAbi, functionName: "totalDeposited" }) as Promise<bigint>,
+    client.readContract({ address: cfg.book, abi: bookAbi, functionName: "totalWithdrawn" }) as Promise<bigint>,
+    client.readContract({ address: cfg.book, abi: bookAbi, functionName: "totalPaid" }) as Promise<bigint>,
+    client.readContract({ address: cfg.token, abi: erc20, functionName: "balanceOf", args: [cfg.book] }) as Promise<bigint>,
+    client.getBlockNumber(),
+  ]);
+  const stateBills: StateBill[] = bills.map(({ ref, bill }) => ({
+    ref,
+    name: bill.name,
+    payee: bill.payee,
+    amount: bill.amount,
+    invoiceHash: bill.invoiceHash,
+    payAfter: bill.payAfter,
+    approvedAt: (bill as unknown as { approvedAt: bigint }).approvedAt,
+    paidAt: (bill as unknown as { paidAt: bigint }).paidAt,
+    paidBlock: (bill as unknown as { paidBlock: bigint }).paidBlock,
+    status: bill.status,
+  }));
+  return { stateBills, totals: { deposited, withdrawn, paid, balance }, latest };
 }
 
 export interface BookResponse extends BookState {
@@ -94,9 +97,10 @@ export interface BookResponse extends BookState {
   publicAgent?: Address;
   /** Public by design: the demo agent's signing key. Its wallet holds only gas. */
   publicAgentKey?: string;
+  publicAgentGas?: string;
   latestBlock: string;
+  historyFromBlock: string;
   fetchedAt: string;
-  truncated: boolean;
 }
 
 let cache: { key: string; expires: number; data: BookResponse } | undefined;
@@ -105,19 +109,63 @@ export async function loadBook(): Promise<BookResponse> {
   if (!cfg) throw new ApiError(404, "The public bill book is not configured.");
   const key = `${cfg.book}:${cfg.deployBlock}`;
   if (cache && cache.key === key && cache.expires > Date.now()) return cache.data;
-  const { logs, latest, truncated } = await readBookLogs(cfg);
+  const client = aevumClient(cfg.rpc);
+  const { stateBills, totals, latest } = await readBookState(cfg, client);
+
+  // Receipts: one exact-block lookup per paid bill.
+  const logs: RawLog[] = [];
+  const paidBlocks = [...new Set(stateBills.filter((b) => b.paidBlock > 0n).map((b) => b.paidBlock))];
+  await Promise.all(paidBlocks.map(async (n) => logs.push(...(await getLogs(client, cfg.book, n, n)))));
+
+  // Attempt history: committed snapshot plus a bounded live scan of recent blocks.
+  const snap = snapshot as { book: string; throughBlock: string; logs: SnapshotLog[]; origins: Record<string, Origin> };
+  const usable = snap.book.toLowerCase() === cfg.book.toLowerCase();
+  if (usable) logs.push(...snap.logs.map(toRaw));
+  const known = usable ? BigInt(snap.throughBlock) + 1n : cfg.deployBlock;
+  let from = known > cfg.deployBlock ? known : cfg.deployBlock;
+  const floor = latest - LIVE_RANGES * 1000n + 1n;
+  if (from < floor) from = floor;
+  const ranges: [bigint, bigint][] = [];
+  for (let a = from; a <= latest; a += 1000n) ranges.push([a, a + 999n > latest ? latest : a + 999n]);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      while (next < ranges.length) {
+        const [a, b] = ranges[next++];
+        logs.push(...(await getLogs(client, cfg.book, a, b)));
+      }
+    }),
+  );
+
+  // Origins: self-declared calldata tags of the newest attempt transactions.
+  const origins: Record<string, Origin> = usable ? { ...snap.origins } : {};
+  const pending = [...new Set(logs.map((l) => l.transactionHash.toLowerCase()))].filter((h) => !(h in origins)).slice(-80);
+  await Promise.all(
+    pending.map(async (hash) => {
+      try {
+        const tx = await client.getTransaction({ hash: hash as Hex });
+        origins[hash] = originOf(tx.input);
+      } catch {
+        /* unknown origin stays "direct" */
+      }
+    }),
+  );
+
+  const gas = cfg.publicAgent ? await client.getBalance({ address: cfg.publicAgent }).catch(() => undefined) : undefined;
+  const historyFromBlock = usable ? cfg.deployBlock : from;
   const data: BookResponse = {
-    ...buildBook(cfg.book, cfg.token, logs),
+    ...buildBook(cfg.book, stateBills, logs, origins, totals),
     book: cfg.book,
     publicAgent: cfg.publicAgent,
     publicAgentKey: /^0x[\da-fA-F]{64}$/.test(process.env.CLEARED_PUBLIC_AGENT_KEY ?? "")
       ? process.env.CLEARED_PUBLIC_AGENT_KEY
       : undefined,
+    publicAgentGas: gas === undefined ? undefined : (Number(gas) / 1e18).toFixed(4),
     latestBlock: latest.toString(),
+    historyFromBlock: historyFromBlock.toString(),
     fetchedAt: new Date().toISOString(),
-    truncated,
   };
-  cache = { key, expires: Date.now() + 10_000, data };
+  cache = { key, expires: Date.now() + 15_000, data };
   return data;
 }
 

@@ -1,12 +1,5 @@
-import {
-  decodeEventLog,
-  formatUnits,
-  hexToString,
-  parseAbi,
-  type Address,
-  type Hex,
-} from "viem";
-import { bookAbi, bookReasons } from "@cleared/sdk";
+import { decodeEventLog, formatUnits, hexToString, type Address, type Hex } from "viem";
+import { bookAbi, bookReasons, billStatus } from "@cleared/sdk";
 
 /** A raw log as returned by eth_getLogs (already shape-checked by the caller). */
 export interface RawLog {
@@ -18,19 +11,47 @@ export interface RawLog {
   data: Hex;
 }
 
-const transferAbi = parseAbi([
-  "event Transfer(address indexed from, address indexed to, uint256 value)",
-]);
+/** One bill as stored in ClearedBook (read with billsPage). */
+export interface StateBill {
+  ref: Hex;
+  name: string;
+  payee: Address;
+  amount: bigint;
+  invoiceHash: Hex;
+  payAfter: bigint;
+  approvedAt: bigint;
+  paidAt: bigint;
+  paidBlock: bigint;
+  status: number;
+}
+
+/** Who sent a claim, from the self-declared calldata suffix. Not proof: anyone can copy a tag. */
+export type Origin = "clerk" | "ops" | "web" | "direct";
+export const ORIGIN_LABEL: Record<Origin, string> = {
+  clerk: "Clerk, our agent",
+  ops: "Our test script",
+  web: "Someone on /key",
+  direct: "Someone with their own tools",
+};
+export function originOf(input: string | undefined): Origin {
+  const tail = (input ?? "").toLowerCase();
+  if (tail.endsWith("636c65617265643a636c65726b")) return "clerk"; // "cleared:clerk"
+  if (tail.endsWith("636c65617265643a6f7073")) return "ops"; // "cleared:ops"
+  if (tail.endsWith("636c65617265643a776562")) return "web"; // "cleared:web"
+  return "direct";
+}
 
 export interface Attempt {
   txHash: Hex;
   block: string;
   ref: string;
+  /** True when the claimed reference is a bill in the book; only then is it shown as text. */
+  known: boolean;
   reasonCode: number;
   reason: string;
   payee: Address;
   amount: string;
-  agent: Address;
+  origin: Origin;
 }
 export interface BookBill {
   ref: string;
@@ -38,41 +59,37 @@ export interface BookBill {
   name: string;
   payee: Address;
   amount: string;
-  /** Base units (6 decimals), as a decimal string. */
   amountRaw: string;
   invoiceHash: Hex;
-  approvedTx: Hex;
-  approvedBlock: string;
-  status: "Approved" | "Paid" | "Cancelled";
+  payAfter: string;
+  status: "Owed" | "Paid" | "Cancelled";
   paidTx?: Hex;
   paidBlock?: string;
-  paidBy?: Address;
   refused: number;
 }
-export interface Outflow {
-  txHash: Hex;
-  block: string;
-  to: Address;
-  amount: string;
-  /** What explains this transfer out of the book, from the book's own events in the same tx. */
-  matched: "bill" | "withdrawal" | "unexplained";
-  ref?: string;
+export interface BookTotals {
+  deposited: bigint;
+  withdrawn: bigint;
+  paid: bigint;
+  balance: bigint;
 }
 export interface BookState {
   bills: BookBill[];
-  attempts: Attempt[];
-  outflows: Outflow[];
+  exceptions: Attempt[];
+  publicAttempts: Attempt[];
+  testAttempts: Attempt[];
   summary: {
     approved: number;
     paid: number;
-    open: number;
+    owed: number;
     cancelled: number;
     refused: number;
     deposited: string;
     paidOut: string;
     withdrawn: string;
-    unexplainedOut: string;
-    lastBlock: string | null;
+    balance: string;
+    /** deposited - withdrawn - paid - balance, floored at 0: tUSD8 that left without a bill. */
+    leftWithoutBill: string;
   };
 }
 
@@ -92,174 +109,94 @@ export function refLabel(ref: Hex): string {
   }
   return ref;
 }
-
+const shortHex = (h: string) => `${h.slice(0, 10)}…${h.slice(-4)}`;
 const lower = (a: string) => a.toLowerCase();
-const order = (a: RawLog, b: RawLog) =>
-  a.blockNumber === b.blockNumber
-    ? a.logIndex - b.logIndex
-    : a.blockNumber < b.blockNumber
-      ? -1
-      : 1;
 
 /**
- * Rebuild the bill book from on-chain logs: the book's own events plus the
- * token's Transfer events into and out of the book. Every transfer out must be
- * explained by a Paid or Withdrawn event in the same transaction.
+ * The book from contract state, plus refusals and payment receipts from logs.
+ * Status always comes from state; logs only add receipts and attempt history.
  */
 export function buildBook(
   book: Address,
-  token: Address,
+  bills: readonly StateBill[],
   logs: readonly RawLog[],
+  origins: Readonly<Record<string, Origin>>,
+  totals: BookTotals,
 ): BookState {
-  const bills = new Map<string, BookBill>();
+  const byRef = new Map<string, BookBill>();
+  for (const b of bills) {
+    const status = billStatus[b.status];
+    byRef.set(lower(b.ref), {
+      ref: refLabel(b.ref),
+      refHex: b.ref,
+      name: b.name,
+      payee: b.payee,
+      amount: amount6(b.amount),
+      amountRaw: b.amount.toString(),
+      invoiceHash: b.invoiceHash,
+      payAfter: b.payAfter.toString(),
+      status: status === "Paid" ? "Paid" : status === "Cancelled" ? "Cancelled" : "Owed",
+      paidBlock: b.paidBlock > 0n ? b.paidBlock.toString() : undefined,
+      refused: 0,
+    });
+  }
   const attempts: Attempt[] = [];
-  const outflows: Outflow[] = [];
-  const paidByTx = new Map<string, { ref: string; payee: string; amount: bigint }[]>();
-  const withdrawTx = new Map<string, bigint[]>();
-  const transfers: { log: RawLog; from: string; to: string; value: bigint }[] = [];
-  let deposited = 0n;
-  let lastBlock: bigint | null = null;
-
-  for (const log of [...logs].sort(order)) {
-    if (lastBlock === null || log.blockNumber > lastBlock) lastBlock = log.blockNumber;
-    if (lower(log.address) === lower(token)) {
-      try {
-        const t = decodeEventLog({ abi: transferAbi, topics: log.topics as [Hex, ...Hex[]], data: log.data });
-        transfers.push({ log, from: lower(t.args.from), to: lower(t.args.to), value: t.args.value });
-      } catch {
-        /* not a transfer */
-      }
-      continue;
-    }
+  const seen = new Set<string>();
+  const sorted = [...logs].sort((a, b) =>
+    a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1,
+  );
+  for (const log of sorted) {
     if (lower(log.address) !== lower(book)) continue;
+    const key = `${lower(log.transactionHash)}:${log.logIndex}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     let decoded;
     try {
       decoded = decodeEventLog({ abi: bookAbi, topics: log.topics as [Hex, ...Hex[]], data: log.data });
     } catch {
       continue;
     }
-    const block = log.blockNumber.toString();
-    switch (decoded.eventName) {
-      case "BillApproved": {
-        const a = decoded.args;
-        bills.set(lower(a.ref), {
-          ref: refLabel(a.ref),
-          refHex: a.ref,
-          name: a.name,
-          payee: a.payee,
-          amount: amount6(a.amount),
-          amountRaw: a.amount.toString(),
-          invoiceHash: a.invoiceHash,
-          approvedTx: log.transactionHash,
-          approvedBlock: block,
-          status: "Approved",
-          refused: 0,
-        });
-        break;
-      }
-      case "BillCancelled": {
-        const bill = bills.get(lower(decoded.args.ref));
-        if (bill) bill.status = "Cancelled";
-        break;
-      }
-      case "Paid": {
-        const a = decoded.args;
-        const bill = bills.get(lower(a.ref));
-        if (bill) {
-          bill.status = "Paid";
-          bill.paidTx = log.transactionHash;
-          bill.paidBlock = block;
-          bill.paidBy = a.agent;
-        }
-        const list = paidByTx.get(lower(log.transactionHash)) ?? [];
-        list.push({ ref: refLabel(a.ref), payee: lower(a.payee), amount: a.amount });
-        paidByTx.set(lower(log.transactionHash), list);
-        break;
-      }
-      case "Rejected": {
-        const a = decoded.args;
-        const code = Number(a.reason);
-        const bill = bills.get(lower(a.ref));
-        if (bill) bill.refused++;
-        attempts.push({
-          txHash: log.transactionHash,
-          block,
-          ref: refLabel(a.ref),
-          reasonCode: code,
-          reason: bookReasons[code] ?? `Unknown reason (${code})`,
-          payee: a.payee,
-          amount: amount6(a.amount),
-          agent: a.agent,
-        });
-        break;
-      }
-      case "Withdrawn": {
-        const list = withdrawTx.get(lower(log.transactionHash)) ?? [];
-        list.push(decoded.args.amount);
-        withdrawTx.set(lower(log.transactionHash), list);
-        break;
-      }
+    if (decoded.eventName === "Paid") {
+      const bill = byRef.get(lower(decoded.args.ref));
+      if (bill) bill.paidTx = log.transactionHash;
+    } else if (decoded.eventName === "Rejected") {
+      const a = decoded.args;
+      const bill = byRef.get(lower(a.ref));
+      if (bill) bill.refused++;
+      const code = Number(a.reason);
+      attempts.push({
+        txHash: log.transactionHash,
+        block: log.blockNumber.toString(),
+        ref: bill ? bill.ref : shortHex(a.ref),
+        known: !!bill,
+        reasonCode: code,
+        reason: bookReasons[code] ?? `Unknown reason (${code})`,
+        payee: a.payee,
+        amount: amount6(a.amount),
+        origin: origins[lower(log.transactionHash)] ?? "direct",
+      });
     }
   }
-
-  let paidOut = 0n,
-    withdrawn = 0n,
-    unexplained = 0n;
-  for (const t of transfers) {
-    if (t.to === lower(book)) {
-      deposited += t.value;
-      continue;
-    }
-    if (t.from !== lower(book)) continue;
-    const tx = lower(t.log.transactionHash);
-    const paid = paidByTx.get(tx) ?? [];
-    const i = paid.findIndex((p) => p.payee === t.to && p.amount === t.value);
-    const out: Outflow = {
-      txHash: t.log.transactionHash,
-      block: t.log.blockNumber.toString(),
-      to: t.to as Address,
-      amount: amount6(t.value),
-      matched: "unexplained",
-    };
-    if (i >= 0) {
-      out.matched = "bill";
-      out.ref = paid[i].ref;
-      paid.splice(i, 1);
-      paidOut += t.value;
-    } else {
-      const w = withdrawTx.get(tx) ?? [];
-      const j = w.indexOf(t.value);
-      if (j >= 0) {
-        out.matched = "withdrawal";
-        w.splice(j, 1);
-        withdrawn += t.value;
-      } else unexplained += t.value;
-    }
-    outflows.push(out);
-  }
-
-  const list = [...bills.values()].sort((a, b) =>
-    BigInt(a.approvedBlock) === BigInt(b.approvedBlock)
-      ? a.ref.localeCompare(b.ref)
-      : BigInt(a.approvedBlock) < BigInt(b.approvedBlock)
-        ? -1
-        : 1,
-  );
+  attempts.reverse();
+  const list = [...byRef.values()];
+  const expected = totals.deposited - totals.withdrawn - totals.paid;
+  const left = expected > totals.balance ? expected - totals.balance : 0n;
   return {
     bills: list,
-    attempts: attempts.reverse(),
-    outflows: outflows.reverse(),
+    exceptions: attempts.filter((a) => a.origin === "clerk"),
+    publicAttempts: attempts.filter((a) => a.origin === "web" || a.origin === "direct"),
+    testAttempts: attempts.filter((a) => a.origin === "ops"),
     summary: {
       approved: list.length,
       paid: list.filter((b) => b.status === "Paid").length,
-      open: list.filter((b) => b.status === "Approved").length,
+      owed: list.filter((b) => b.status === "Owed").length,
       cancelled: list.filter((b) => b.status === "Cancelled").length,
       refused: attempts.length,
-      deposited: amount6(deposited),
-      paidOut: amount6(paidOut),
-      withdrawn: amount6(withdrawn),
-      unexplainedOut: amount6(unexplained),
-      lastBlock: lastBlock === null ? null : lastBlock.toString(),
+      deposited: amount6(totals.deposited),
+      paidOut: amount6(totals.paid),
+      withdrawn: amount6(totals.withdrawn),
+      balance: amount6(totals.balance),
+      leftWithoutBill: amount6(left),
     },
   };
 }
@@ -270,21 +207,11 @@ const csvCell = (v: string | number | undefined) => {
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
 };
+const isoDay = (unix: string) => new Date(Number(unix) * 1000).toISOString().slice(0, 10);
 
-/** Month-end close: one row per approved bill, then one row per refused claim. */
+/** Month-end close: one row per bill, then one row per refused claim. */
 export function closeCsv(state: BookState, explorer = "https://explorer-test.qday.info"): string {
-  const head = [
-    "type",
-    "bill_ref",
-    "payee_name",
-    "payee_address",
-    "amount_tusd8",
-    "status",
-    "detail",
-    "tx",
-    "block",
-    "invoice_hash",
-  ];
+  const head = ["type", "bill_ref", "payee_name", "payee_address", "amount_tusd8", "due", "status", "detail", "receipt", "invoice_hash"];
   const rows: (string | number | undefined)[][] = [];
   for (const b of state.bills)
     rows.push([
@@ -293,28 +220,17 @@ export function closeCsv(state: BookState, explorer = "https://explorer-test.qda
       b.name,
       b.payee,
       b.amount,
-      b.status === "Approved" ? "Owed" : b.status,
+      isoDay(b.payAfter),
+      b.status,
       b.status === "Paid"
         ? "Paid exactly as approved"
         : b.status === "Cancelled"
           ? "Cancelled by owner"
           : `Approved, not paid yet${b.refused ? `; ${b.refused} refused claim(s)` : ""}`,
-      b.paidTx ? `${explorer}/tx/${b.paidTx}` : `${explorer}/tx/${b.approvedTx}`,
-      b.paidBlock ?? b.approvedBlock,
+      b.paidTx ? `${explorer}/tx/${b.paidTx}` : b.paidBlock ? `${explorer}/block/${b.paidBlock}` : "",
       b.invoiceHash,
     ]);
-  for (const a of state.attempts)
-    rows.push([
-      "refused_claim",
-      a.ref,
-      "",
-      a.payee,
-      a.amount,
-      "Refused",
-      a.reason,
-      `${explorer}/tx/${a.txHash}`,
-      a.block,
-      "",
-    ]);
+  for (const a of [...state.exceptions, ...state.publicAttempts, ...state.testAttempts])
+    rows.push(["refused_claim", a.ref, ORIGIN_LABEL[a.origin], a.payee, a.amount, "", "Refused", a.reason, `${explorer}/tx/${a.txHash}`, ""]);
   return [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

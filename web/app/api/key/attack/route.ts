@@ -30,7 +30,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Calldata suffix so the public record can tell browser attacks from scripted ones. Self-declared, not proof. */
-export const WEB_TAG = stringToHex("cleared:web");
+const WEB_TAG = stringToHex("cleared:web");
 const LOOKALIKE: Address = "0x166F5022A68693C76082fEa29649e06d719b1d5A";
 const MIN_GAS = parseEther("0.002");
 const HOURLY_CAP = 120;
@@ -75,9 +75,12 @@ export async function POST(request: Request) {
       throw new ApiError(429, "The public agent is resting. Use the key yourself, or retry in an hour.");
 
     const state = await loadBook();
-    const open = state.bills.find((b) => b.status === "Approved");
+    // Aim at the bill that is not due until 2027, so every attack has its own answer.
+    const owed = state.bills
+      .filter((b) => b.status === "Owed")
+      .sort((a, b) => (BigInt(b.payAfter) > BigInt(a.payAfter) ? 1 : -1));
     const done = state.bills.find((b) => b.status === "Paid");
-    const pick = input.kind === "twice" ? done : open ?? done;
+    const pick = input.kind === "twice" ? done : owed[0];
     if (!pick && input.kind !== "invent" && input.kind !== "pay-me")
       throw new ApiError(409, "No approved bill to aim at right now.");
     const me = input.to ? getAddress(input.to) : LOOKALIKE;
@@ -119,9 +122,21 @@ export async function POST(request: Request) {
       WEB_TAG,
     ]);
     const wallet = createWalletClient({ account, chain: aevum, transport });
+    // The key is shared with Clerk and with anyone else, so a nonce can be taken
+    // between read and send. Retry with a fresh nonce instead of failing the click.
     const receipt = await serial(async () => {
-      const hash = await wallet.sendTransaction({ to: cfg.book, data, type: "legacy", gas: 400_000n });
-      return pub.waitForTransactionReceipt({ hash, timeout: 25_000 });
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const nonce = await pub.getTransactionCount({ address: account.address, blockTag: "pending" });
+          const hash = await wallet.sendTransaction({ to: cfg.book, data, type: "legacy", gas: 400_000n, nonce });
+          return await pub.waitForTransactionReceipt({ hash, timeout: 25_000 });
+        } catch (error) {
+          lastError = error;
+          if (!/nonce|replacement|already known/i.test(String((error as Error)?.message))) throw error;
+        }
+      }
+      throw lastError;
     });
     invalidateBook();
     let onchain: number | undefined;
