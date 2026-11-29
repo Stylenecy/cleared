@@ -117,3 +117,11 @@ describe("Clerk's inbox", () => {
     expect(after.doc).toBe("LLA-2201");
   });
 });
+
+import { privateKeyToAccount } from "viem/accounts";
+import { PUBLIC_AGENT_ADDRESS, PUBLIC_AGENT_KEY } from "../web/lib/public-agent";
+describe("the published agent key", () => {
+  it("is the key of the published agent address", () => {
+    expect(privateKeyToAccount(PUBLIC_AGENT_KEY).address).toBe(PUBLIC_AGENT_ADDRESS);
+  });
+});

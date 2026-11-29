@@ -99,40 +99,41 @@ export function DeskIntro() {
         <Wallpaper scene="hero" />
         <h1
           id="hero-title"
-          aria-label="Let your agent pay. Keep the last word."
+          aria-label="Approve the bills. Clerk pays on time."
         >
           <span className="hero-line" aria-hidden="true">
-            {["Let", "your", "agent"].map((word) => (
+            {["Approve", "the"].map((word) => (
               <span className="hero-letter" key={word}>
                 <Letters text={word} />
               </span>
             ))}
             <em className="serif-accent hero-letter">
-              <Letters text="pay." />
+              <Letters text="bills." />
             </em>
           </span>
           <span className="hero-line" aria-hidden="true">
-            {["Keep", "the"].map((word) => (
+            {["Clerk", "pays"].map((word) => (
               <span className="hero-letter" key={word}>
                 <Letters text={word} />
               </span>
             ))}
             <em className="serif-accent hero-letter">
-              <Letters text="last word." />
+              <Letters text="on time." />
             </em>
           </span>
         </h1>
         <p className="hero-sub">
-          For DAOs and web3 teams paying contractors in stablecoins. Your AI
-          agent reads each invoice and prepares the payment; an Aevum contract
-          refuses any address that isn’t the verified one.
+          Accounts payable for DAOs on Aevum. Your treasury approves the
+          month’s contractor bills once. On each due date Clerk, our AI agent,
+          reads the invoice and pays it in tUSD8 only if it matches the
+          approved bill. Anything else is refused on-chain, with the reason.
         </p>
         <div className="hero-actions">
-          <PillLink href="/try?demo=1" primary>
-            Watch the 90-second demo
+          <PillLink href="/key" primary>
+            Try to get paid with Clerk’s key
           </PillLink>
-          <a className="hero-quiet-link" href="/attack">
-            or try to fool it yourself →
+          <a className="hero-quiet-link" href="/close">
+            or open this month’s books →
           </a>
         </div>
       </section>
@@ -142,8 +143,8 @@ export function DeskIntro() {
             <Clerk pose="wave" />
           </div>
           <div>
-            <h2 id="widgets-title">Clerk, your clearing clerk.</h2>
-            <p>Reads the invoice. Leaves the final say to the contract.</p>
+            <h2 id="widgets-title">Clerk, your payables clerk.</h2>
+            <p>Reads every invoice on its due date. The bill book has the final say.</p>
           </div>
         </div>
         <div className="widget-grid">

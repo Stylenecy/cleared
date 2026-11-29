@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BookResponse } from "../../lib/book-chain";
+import type { Config } from "../../lib/client";
+import { PUBLIC_AGENT_KEY } from "../../lib/public-agent";
 import { AppShell } from "../components/app-shell/app-shell";
 import { Address, Card, PageHeader, SectionHeader, StatusChip } from "../components/app-shell/ui";
 
@@ -28,7 +30,8 @@ export default function Key() {
   const [to, setTo] = useState("");
   const [results, setResults] = useState<(Result & { label: string })[]>([]);
   const [error, setError] = useState("");
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState(true);
+  const [config, setConfig] = useState<Config>();
 
   async function load() {
     try {
@@ -40,6 +43,10 @@ export default function Key() {
   }
   useEffect(() => {
     void load();
+    fetch("/api/config")
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((c) => c && setConfig(c))
+      .catch(() => undefined);
   }, []);
 
   async function attack(kind: Kind, label: string) {
@@ -62,12 +69,12 @@ export default function Key() {
     }
   }
 
-  const key = book?.publicAgentKey ?? "";
+  const key = PUBLIC_AGENT_KEY;
   const cmd = book
     ? `cast send ${book.book} "settle((bytes32,string,address,uint256,bytes32)[])" '[(0x${"0".repeat(64)},"Me",<your address>,1000000,0x${"1".repeat(64)})]' --private-key <the key above> --rpc-url https://rpc-test.qday.info --legacy`
     : "";
   return (
-    <AppShell active="/key">
+    <AppShell active="/key" config={config}>
       <PageHeader
         title="The agent's private key"
         description="This key signs Clerk's payments on Aevum testnet. It is public on purpose. Use it."

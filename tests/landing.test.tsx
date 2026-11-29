@@ -56,19 +56,18 @@ describe("landing content", () => {
   it("renders the clearing desk and every story in a readable static version", () => {
     const html = renderToStaticMarkup(<Home />);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
-    expect(html).toContain("Let your agent");
-    expect(html).toContain(
-      'aria-label="Let your agent pay. Keep the last word."',
-    );
-    expect(html).toContain("Hi, I&#x27;m Clerk.");
-    expect(html).toContain(
-      "I read your DAO’s invoices and pay them in stablecoins. A contract decides who gets paid.",
-    );
+    expect(html).toContain('aria-label="Approve the bills. Clerk pays on time."');
+    expect(html).toContain("Hi, I&#x27;m Clerk. I pay this DAO’s contractors.");
+    expect(html).toContain("Here’s my private key.");
+    // The published key is on the first screen, with the worst case under it.
+    expect(html).toContain('class="keycard-key">0x');
+    expect(html).toContain("The worst you can do with it is pay our bills on time.");
+    expect(html).toContain('href="/key"');
     expect(html).toContain("/clerk-hd/hi.webp");
     expect(html).toContain("/clerk-hd/present.webp");
     expect(html).not.toContain('class="eyebrow');
     expect(html).not.toContain('class="preview-strip"');
-    for (const title of ["Read.", "Compare.", "Refuse."])
+    for (const title of ["Read.", "Match.", "Pay."])
       expect(html).toContain(`<h3>${title}</h3>`);
     expect(html).not.toContain('data-animated="true"');
     expect(html).toContain(KOPI_PAGI);

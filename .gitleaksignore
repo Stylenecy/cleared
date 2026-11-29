@@ -1,3 +1,5 @@
 # Public tUSD8 token address in historical public configuration, not a credential.
 d221b73ee56a733f90af5330ce4f4a30bb5d4d5d:web/lib/public-config.ts:generic-api-key:26
 b1f82cdea8f7886064a3329d7ba54ecb12132396:web/app/api/config/route.ts:generic-api-key:14
+# Test fixture address constant in an early ClearedBook test, not a credential.
+878001eb71ed649bba2d64fa1e890a6595591afc:tests/book.test.ts:generic-api-key:14

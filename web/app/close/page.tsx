@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BookResponse } from "../../lib/book-chain";
 import type { Attempt } from "../../lib/book";
+import type { Config } from "../../lib/client";
 import { AppShell } from "../components/app-shell/app-shell";
 import { Address, Card, PageHeader, SectionHeader, StatusChip } from "../components/app-shell/ui";
 
@@ -36,6 +37,7 @@ export default function Close() {
   const [book, setBook] = useState<BookResponse>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [config, setConfig] = useState<Config>();
   async function load() {
     setLoading(true);
     setError("");
@@ -51,10 +53,14 @@ export default function Close() {
   }
   useEffect(() => {
     void load();
+    fetch("/api/config")
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((c) => c && setConfig(c))
+      .catch(() => undefined);
   }, []);
   const s = book?.summary;
   return (
-    <AppShell active="/close">
+    <AppShell active="/close" config={config}>
       <PageHeader
         title="Month-end close"
         description="Every approved bill, the payment that settled it, what is still owed, and every claim the book refused. Read from Aevum contract state."
@@ -123,8 +129,7 @@ export default function Close() {
                     <td data-label="Amount">{b.amount} tUSD8</td>
                     <td data-label="Due">{due(b.payAfter)}</td>
                     <td data-label="Status">
-                      <StatusChip label={b.status === "Owed" ? "Not checked" : b.status} />
-                      {b.status === "Owed" && <span className="close-meta"> Owed</span>}
+                      <StatusChip label={b.status} />
                       {b.refused > 0 && <span className="close-refused"> · {b.refused} refused</span>}
                     </td>
                     <td data-label="Receipt">

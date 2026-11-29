@@ -9,18 +9,18 @@ import { PillLink } from "./pill-link";
 const steps = [
   {
     word: "Read",
-    copy: "Clerk extracts the payee from any invoice, even a poisoned one.",
-    list: ["TXT, CSV, PDF", "Live model", "Saved fallback"],
+    copy: "On each due date Clerk reads whatever invoice is in the inbox, even a poisoned one.",
+    list: ["TXT, CSV, PDF", "Live model", "Daily run"],
   },
   {
-    word: "Compare",
-    copy: "Every character of the address against the on-chain registry.",
-    list: ["Exact name", "Full address", "24-hour hold"],
+    word: "Match",
+    copy: "The book compares vendor, address, amount and invoice with the bill you approved.",
+    list: ["Approved bill", "Due date", "Verified vendor"],
   },
   {
-    word: "Refuse*",
-    copy: "The contract pays only the verified destination.",
-    list: ["Paid", "Rejected with reason", "Kill switch"],
+    word: "Pay*",
+    copy: "An exact match is paid. Anything else is refused on-chain, with the reason.",
+    list: ["Paid once", "Refused with reason", "Kill switch"],
   },
 ];
 
@@ -132,7 +132,7 @@ export function ProcessStory() {
       <h2
         id="process-title"
         className="process-words"
-        aria-label="Read. Compare. Refuse."
+        aria-label="Read. Match. Pay."
       >
         {steps.map(({ word }) => (
           <span className="process-word" key={word} aria-hidden="true">
@@ -160,16 +160,16 @@ export function ProcessStory() {
         <p>
           <span>(</span>
           <span>
-            The AI can be fooled.
+            The key is public.
             <br />
-            The money can’t.
+            The book still decides.
           </span>
           <span>)</span>
         </p>
-        <PillLink href="/attack" primary>
-          Test the boundary
+        <PillLink href="/key" primary>
+          Try to get paid
         </PillLink>
-        <small>*Refuse a mismatch. Pay a verified destination.</small>
+        <small>*Pay an exact match on its due date. Refuse everything else.</small>
       </div>
     </section>
   );

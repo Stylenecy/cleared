@@ -1,0 +1,7 @@
+# Gitleaks config: default rules, plus one exact allowlisted value.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The published demo agent key of ClearedBook: public by design, its wallet holds only testnet gas (see README)."
+regexes = ['''0xca164481a982d36ef407dc90252ddb6b9618b900c5bc87cf5db143b4bc808bc0''', '''ca164481a982d36ef407dc90252ddb6b9618b900c5bc87cf5db143b4bc808bc0''']

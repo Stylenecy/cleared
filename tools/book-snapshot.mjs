@@ -20,5 +20,14 @@ for (const hash of new Set(logs.map((l) => l.transactionHash.toLowerCase()))) {
   const tx = await client.getTransaction({ hash });
   origins[hash] = originOf(tx.input);
 }
+// Our own clicks on /key (tagged "web" like everyone's) are re-labelled as ours.
+try {
+  for (const line of (await readFile(".local/own-tx.txt", "utf8")).split(String.fromCharCode(10))) {
+    const hash = line.trim().split(/\s+/)[0]?.toLowerCase();
+    if (hash && hash in origins) origins[hash] = "ops";
+  }
+} catch {
+  /* no own-tx list */
+}
 await writeFile("web/lib/book-snapshot.json", JSON.stringify({ book: dep.book, throughBlock: latest.toString(), logs, origins }, null, 1) + "\n");
 console.log(`snapshot: ${logs.length} logs, ${Object.keys(origins).length} transactions, through block ${latest}`);

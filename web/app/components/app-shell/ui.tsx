@@ -55,7 +55,7 @@ export function StatusChip({
 }) {
   const positive = /^(Verified|Paid|Simulated Paid)$/.test(label);
   const warning = label.startsWith("PayeeOnHold") || label.startsWith("Held");
-  const neutral = /^(Simulation|Not checked|Not run)$/.test(label);
+  const neutral = /^(Simulation|Not checked|Not run|Owed)$/.test(label);
   return (
     <span
       className={

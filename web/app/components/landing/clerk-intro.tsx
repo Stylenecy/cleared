@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import { DESK_MOTION, gsap } from "./motion";
 import { Wallpaper } from "./wallpaper";
 import { typingTimeline } from "../../../lib/landing-animation";
+import { KeyCard } from "./key-card";
 
 const GREETING = [
-  "Hi, I'm Clerk.",
-  "I read your DAO’s invoices and pay them in stablecoins. A contract decides who gets paid.",
+  "Hi, I'm Clerk. I pay this DAO’s contractors.",
+  "Here’s my private key.",
 ];
 
 export function ClerkIntro() {
@@ -56,7 +57,7 @@ export function ClerkIntro() {
         });
         timeline
           .to(
-            ".clerk-speech, .intro-scroll",
+            ".clerk-speech, .intro-scroll, .intro-keycard",
             { opacity: 0, duration: 0.2 },
             0.1,
           )
@@ -154,6 +155,7 @@ export function ClerkIntro() {
           <i className="speech-caret" aria-hidden="true" />
         </div>
       </div>
+      <KeyCard />
       <div className="intro-card-flash" aria-hidden="true" />
       <div className="intro-scroll" aria-hidden="true">
         <span>Scroll</span>
