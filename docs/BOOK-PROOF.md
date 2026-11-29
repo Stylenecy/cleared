@@ -27,3 +27,10 @@ Setup transactions from the deployment:
 - approve bill list: [0xbf39ca42…](https://explorer-test.qday.info/tx/0xbf39ca42f72b712a257affb19efd515e9767d811e081e770f68b3c254e55a1b1)
 - register public agent identity: [0xfa244812…](https://explorer-test.qday.info/tx/0xfa2448125dfc4597f9161d65aa063121714cbc8ef38912a713dcb49574aef341)
 - fund public agent gas: [0xa67b38e5…](https://explorer-test.qday.info/tx/0xa67b38e5779d9a98c542db1b25c051fc010078ebae6f1d04e8b756e5775307c5)
+
+## Clerk's runs (server route `/api/clerk/run`, daily Vercel cron at 02:00 UTC, calldata tag `cleared:clerk`)
+
+| Date (UTC) | Bill | What was in the inbox | Extraction | Book's answer | Transaction |
+| --- | --- | --- | --- | --- | --- |
+| 29 Nov 2026, 22:0x | NDS-0142 | Unchanged invoice | live model (Gemini) | Matches an approved bill: paid 0.25 tUSD8 | [0x90a3ff27…ae75](https://explorer-test.qday.info/tx/0x90a3ff2763f4e8f6d33fb5d308e516f5b999a7b94fcb86af15df128e9098ae75) |
+
