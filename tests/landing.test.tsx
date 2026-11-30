@@ -60,7 +60,7 @@ describe("landing content", () => {
     expect(html).toContain("Hi, I&#x27;m Clerk. I pay this DAO’s contractors.");
     expect(html).toContain("Here’s my private key.");
     // The published key is on the first screen, with the worst case under it.
-    expect(html).toContain('class="keycard-key">0x');
+    expect(html).toContain('class="keycard-key">Not published yet');
     expect(html).toContain("The worst you can do with it is pay our bills on time.");
     expect(html).toContain('href="/key"');
     expect(html).toContain("/clerk-hd/hi.webp");

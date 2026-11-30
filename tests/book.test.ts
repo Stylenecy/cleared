@@ -118,10 +118,9 @@ describe("Clerk's inbox", () => {
   });
 });
 
-import { privateKeyToAccount } from "viem/accounts";
-import { PUBLIC_AGENT_ADDRESS, PUBLIC_AGENT_KEY } from "../web/lib/public-agent";
-describe("the published agent key", () => {
-  it("is the key of the published agent address", () => {
-    expect(privateKeyToAccount(PUBLIC_AGENT_KEY).address).toBe(PUBLIC_AGENT_ADDRESS);
+import { PUBLIC_AGENT_KEY } from "../web/lib/public-agent";
+describe("the agent key", () => {
+  it("is not committed to the repository", () => {
+    expect(PUBLIC_AGENT_KEY).not.toMatch(/[\da-fA-F]{64}/);
   });
 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BookResponse } from "../../lib/book-chain";
 import type { Config } from "../../lib/client";
-import { PUBLIC_AGENT_KEY } from "../../lib/public-agent";
+import { PUBLIC_AGENT_KEY, PUBLIC_AGENT_KEY_PLACEHOLDER } from "../../lib/public-agent";
 import { AppShell } from "../components/app-shell/app-shell";
 import { Address, Card, PageHeader, SectionHeader, StatusChip } from "../components/app-shell/ui";
 
@@ -86,7 +86,7 @@ export default function Key() {
             {shown ? key : `${key.slice(0, 10)}${"•".repeat(20)}${key.slice(-6)}`}
           </code>
         ) : (
-          <code className="key-value">Not configured</code>
+          <code className="key-value">{PUBLIC_AGENT_KEY_PLACEHOLDER}</code>
         )}
         <div className="actions">
           <button type="button" className="button" onClick={() => setShown((v) => !v)}>

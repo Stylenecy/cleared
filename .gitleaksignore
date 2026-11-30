@@ -3,3 +3,5 @@ d221b73ee56a733f90af5330ce4f4a30bb5d4d5d:web/lib/public-config.ts:generic-api-ke
 b1f82cdea8f7886064a3329d7ba54ecb12132396:web/app/api/config/route.ts:generic-api-key:14
 # Test fixture address constant in an early ClearedBook test, not a credential.
 878001eb71ed649bba2d64fa1e890a6595591afc:tests/book.test.ts:generic-api-key:14
+# Demo agent key published on 30 Nov 2026 and revoked on-chain the same day (tx 0xca61c67e…b505); powerless.
+7fd1bd8a55a0d7a5e44d5609bb9f668e587c9893:web/lib/public-agent.ts:generic-api-key:6

@@ -3,8 +3,10 @@
 **Our AI pays our contractors. Here is its private key.**
 
 ```
-0xca164481a982d36ef407dc90252ddb6b9618b900c5bc87cf5db143b4bc808bc0
+Not published yet
 ```
+
+The agent key that appeared in earlier commits of this repository was revoked on-chain on 30 Nov 2026 ([tx 0xca61c67e…b505](https://explorer-test.qday.info/tx/0xca61c67ee00a7c9839af4e9b6842f53111419400545a2fdfd54f77ab7e71b505)). It can no longer settle anything in the book.
 
 **The worst you can do with it is pay our bills on time.**
 
@@ -111,7 +113,7 @@ Open http://127.0.0.1:3000. Without configuration the site runs in demo mode. To
 CLEARED_BOOK=0x7d19730e3B63EA748A1741BA99A2E94A3D4a6f74
 CLEARED_BOOK_DEPLOY_BLOCK=4462383
 CLEARED_PUBLIC_AGENT=0xAb431A21Ea92BE58691e9F2BF6eDB6Ec124AA95E
-CLEARED_PUBLIC_AGENT_KEY=<the published key above>
+CLEARED_PUBLIC_AGENT_KEY=<the agent's signing key>
 ```
 
 Optional: `LLM_PROVIDER=gemini` and `LLM_API_KEY` for live extraction (otherwise Clerk uses the template reader and says so). Scripts: `tools/book-deploy.mjs`, `tools/book-proof.mjs`, `tools/clerk-run.mjs`, `tools/book-snapshot.mjs` (each broadcasts only with an explicit opt-in variable).
