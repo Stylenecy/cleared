@@ -9,7 +9,7 @@ export function SmoothScroll() {
   const pathname = usePathname();
   const progress = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const setProgress = gsap.quickSetter(progress.current, "scaleX");
+    const setProgress = gsap.quickSetter(progress.current, "scaleY");
     const trigger = ScrollTrigger.create({
       start: 0,
       end: "max",

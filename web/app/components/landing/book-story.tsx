@@ -14,7 +14,7 @@ interface InboxCase {
 // Mirrors web/lib/inbox.ts and docs/BOOK-PROOF.md: fictional vendors, testnet amounts.
 const INBOX: InboxCase[] = [
   {
-    date: "30 Nov",
+    date: "29 Nov",
     bill: "NDS-0142",
     title: "The invoice, unchanged",
     lines: ["Northwind Design Studio", "0.25 tUSD8", "Same address, same document"],
@@ -61,8 +61,8 @@ export function InboxStory() {
       <div className="section-rule">
         <h2 id="inbox-title">What lands in the inbox on a due date</h2>
         <p>
-          Clerk reads whatever is there and claims the payment. These are the four cases in this month’s inbox, with the
-          answer the bill book gave or will give on that day.
+          Clerk reads whatever is there and claims the payment. These are the four cases in this month’s inbox, listed by
+          due date (UTC, as on the month-end close), with the answer the bill book gave or will give.
         </p>
       </div>
       <div className="v2-inbox-grid">
@@ -107,7 +107,7 @@ export function KeyHolderStory() {
     <section className="v2-section desk-section" aria-labelledby="holder-title">
       <div className="section-rule">
         <h2 id="holder-title">What a key holder cannot do</h2>
-        <p>The key is public, so assume a stranger holds it. The contract decides what that stranger can do.</p>
+        <p>The key is public, so assume a stranger holds it. Here is what that stranger can and cannot do.</p>
       </div>
       <div className="v2-split">
         <div className="v2-card">
@@ -176,17 +176,17 @@ export function HonestStory() {
   return (
     <section className="v2-section desk-section" aria-labelledby="honest-title">
       <div className="section-rule">
-        <h2 id="honest-title">The model can be fooled. The book decides.</h2>
+        <h2 id="honest-title">A real model can be fooled.</h2>
         <p>
-          Clerk is a real language model. On 27 Nov a poisoned invoice fooled the live model in 2 of 55 runs. The book
-          refused both payments.
+          Measured 27 Nov: a poisoned invoice fooled the live model in 2 of 55 runs. That test ran against our v1
+          contract and was checked with eth_call, so nothing was sent. Both claims were refused.
         </p>
       </div>
       <div className="v2-card v2-honest">
         <p>
-          The model reads and claims. The contract compares the claim with the approved bill and pays only an exact match.
-          Eight attacks with the public key were refused on-chain, and the contract has 103 Foundry tests, including
-          invariants with the key holder as the attacker.
+          In v2 the model reads and claims. ClearedBook compares the claim with the approved bill and pays only an exact
+          match. Eight scripted attacks signed with the agent key were refused on-chain, and the contract has 103 Foundry
+          tests, including invariants with the key holder as the attacker.
         </p>
         <p>Aevum testnet only. Not audited.</p>
         <div className="v2-actions">

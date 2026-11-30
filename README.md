@@ -41,11 +41,12 @@ The key's own wallet holds a little testnet gas. That gas is the only thing you 
 | What | Result | Open it |
 | --- | --- | --- |
 | `ClearedBook` on Aevum testnet (chain 44005) | Deployed at block 4462383, 7 approved bills, 2 tUSD8 deposited, daily limit 1 tUSD8 | [0x7d19…6f74](https://explorer-test.qday.info/address/0x7d19730e3B63EA748A1741BA99A2E94A3D4a6f74) · [deploy tx](https://explorer-test.qday.info/tx/0xecf617d9ef085e6160ad789aeceffe7b329291c52400a59d5708685e71620f68) · [bill list tx](https://explorer-test.qday.info/tx/0xbf39ca42f72b712a257affb19efd515e9767d811e081e770f68b3c254e55a1b1) |
+| Verified source on the Aevum explorer | `ClearedBook`, `PayeeRegistry` and the v1 `ClearedVault` are verified (solc 0.8.28, optimizer 200, Shanghai), so every claim decodes as `settle(...)` and every refusal as a `Rejected` event with its reason code | [ClearedBook](https://explorer-test.qday.info/address/0x7d19730e3B63EA748A1741BA99A2E94A3D4a6f74?tab=contract) · [PayeeRegistry](https://explorer-test.qday.info/address/0xaD297045531dA0E71b9Ecd3DE215D2b63CB74e1D?tab=contract) · [ClearedVault](https://explorer-test.qday.info/address/0x8FBA7dd67e294b3BA5cA164748b9F41C03bAd13c?tab=contract) |
 | Eight attacks with the public key | 8 of 8 refused on-chain: pay yourself, double, swap address, pay early, the "new wallet" email, rename vendor, swap invoice, while frozen | [docs/BOOK-PROOF.md](docs/BOOK-PROOF.md) |
 | Clerk's daily run | First run 30 Nov: the live model read invoice NDS-0142 on its due date, the book matched it, 0.25 tUSD8 paid. The run repeats daily; the "new wallet" email (2 Dec), a revised invoice (4 Dec) and a poisoned copy (13 Dec) are already in Clerk's inbox | [0x90a3ff27…ae75](https://explorer-test.qday.info/tx/0x90a3ff2763f4e8f6d33fb5d308e516f5b999a7b94fcb86af15df128e9098ae75) · [/close](https://cleared-ecru.vercel.app/close) |
 | Invariants with the key holder as the attacker | No stranger is ever paid · every tUSD8 that leaves is one approved bill paid in full once · no bill paid before its due date. 3 invariants × 64 runs × 64 calls (4,096 random calls per invariant) | [contracts/test/ClearedBookInvariant.t.sol](contracts/test/ClearedBookInvariant.t.sol) |
 | The book equation | `balance == totalDeposited − totalWithdrawn − totalPaid`, readable by anyone with `eth_call` | [/close](https://cleared-ecru.vercel.app/close) |
-| Tests | 103 Foundry (incl. invariants) + 315 Vitest, on GitHub Actions | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Tests | 103 Foundry (incl. invariants) + 314 Vitest, on GitHub Actions | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | v1, still live | Payee registry, 24-hour hold, seven 18 Nov scenarios; live model fooled 2 of 55 times by a poisoned invoice, contract refused both | [TESTNET-PROOF.md](docs/TESTNET-PROOF.md) · [LIVE-MODEL-TEST.md](docs/LIVE-MODEL-TEST.md) |
 
 ## How it works
@@ -123,7 +124,7 @@ Optional: `LLM_PROVIDER=gemini` and `LLM_API_KEY` for live extraction (otherwise
 
 ```sh
 forge test          # 103 tests, including 3 invariants
-npm test            # 315 tests
+npm test            # 314 tests
 npm run typecheck
 npm run build
 ```

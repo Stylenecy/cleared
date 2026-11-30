@@ -62,6 +62,7 @@ export default function Close() {
   const s = book?.summary;
   return (
     <AppShell active="/close" config={config}>
+      <main className="desk">
       <PageHeader
         title="Month-end close"
         description="Every approved bill, the payment that settled it, what is still owed, and every claim the book refused. Read from Aevum contract state."
@@ -171,6 +172,7 @@ export default function Close() {
           </p>
         </>
       )}
+      </main>
     </AppShell>
   );
 }

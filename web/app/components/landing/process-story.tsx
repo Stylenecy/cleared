@@ -29,7 +29,7 @@ export function ProcessStory() {
   useEffect(() => {
     const media = gsap.matchMedia();
     media.add(
-      DESK_MOTION,
+      `${DESK_MOTION} and (min-width: 701px)`,
       () => {
         const scope = root.current!;
         scope.dataset.animated = "true";

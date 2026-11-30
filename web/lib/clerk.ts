@@ -2,6 +2,7 @@
 // bill whose due time has passed, read what is in the inbox for it today,
 // extract the payment fields, and claim them. The book decides; Clerk never
 // sees a key that can change the book.
+import { timingSafeEqual } from "node:crypto";
 import {
   concatHex,
   encodeFunctionData,
@@ -22,7 +23,10 @@ export const CLERK_TAG = stringToHex("cleared:clerk");
 
 /** Only the daily schedule (Vercel Cron sends `Bearer ${CRON_SECRET}`) may sign and send. */
 export function isScheduledRun(authorization: string | null, secret: string | undefined): boolean {
-  return !!secret && secret.length >= 16 && authorization === `Bearer ${secret}`;
+  if (!secret || secret.length < 16 || !authorization) return false;
+  const given = Buffer.from(authorization);
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 export interface Extracted {

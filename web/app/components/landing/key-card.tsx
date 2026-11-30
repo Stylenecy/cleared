@@ -15,6 +15,11 @@ interface Pulse {
 // worst case in one line, and the newest refusal read from Aevum.
 export function KeyCard({ agentKey }: { agentKey?: string }) {
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const [pulse, setPulse] = useState<Pulse>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -29,10 +34,16 @@ export function KeyCard({ agentKey }: { agentKey?: string }) {
         if (!alive || !book) return;
         setFailed(false);
         type Ev = { text: string; txHash: string; block: string };
+        const who: Record<string, string> = {
+          clerk: "Clerk",
+          ops: "our test run",
+          web: "someone on /key",
+          direct: "someone with their own tools",
+        };
         const events: Ev[] = [
           ...[...book.publicAttempts, ...book.exceptions, ...book.testAttempts].map(
-            (a: { reason: string; txHash: string; block: string }) => ({
-              text: `refused, ${a.reason.toLowerCase()}`,
+            (a: { reason: string; txHash: string; block: string; origin: string }) => ({
+              text: `${who[a.origin] ?? "someone"}, refused, ${a.reason.toLowerCase()}`,
               txHash: a.txHash,
               block: a.block,
             }),

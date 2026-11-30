@@ -7,13 +7,11 @@ import { animateWallpaper, DESK_MOTION, gsap } from "./motion";
 import { Letters } from "./letters";
 
 export const TERMINAL_LINES = [
-  "Invoice NDS-0142",
-  "read invoice… ok",
+  "Claim NDS-0145",
   "pay_to 0x166F5022…1d5A",
-  "approved bill NDS-0142",
-  "0x166F4C0F…1d5A",
-  "compare 42 chars… 30 differ",
-  "> REFUSED · address differs from the approved bill",
+  "approved 0x166F4C0F…1d5A",
+  "> REFUSED",
+  "Address differs from the approved bill",
 ] as const;
 
 export { PixelTiles } from "./pixel-tiles";
@@ -116,10 +114,14 @@ export function TerminalStory() {
             <span
               key={line}
               className={
-                index === TERMINAL_LINES.length - 1 ? "terminal-refused" : ""
+                index >= TERMINAL_LINES.length - 2 ? "terminal-refused" : ""
               }
             >
-              <Letters text={line} />
+              {line.split(" ").map((word, n) => (
+                <span className="terminal-word" key={n}>
+                  <Letters text={word} />{" "}
+                </span>
+              ))}
             </span>
           ))}
         </div>

@@ -3798,18 +3798,18 @@ html.lenis body {
 .desk-scroll-track {
   position: fixed;
   z-index: 100;
-  bottom: 8px;
-  width: 100px;
-  height: 2px;
-  left: calc(50% - 50px);
+  right: 6px;
+  top: calc(50% - 50px);
+  width: 2px;
+  height: 100px;
   background: var(--border-strong);
   pointer-events: none;
 }
 .desk-scroll-track > div {
   height: 100%;
   background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
+  transform: scaleY(0);
+  transform-origin: top;
 }
 .desk-cursor {
   pointer-events: none;
@@ -5527,7 +5527,7 @@ html.lenis body {
     margin-block: 35px;
   }
   .terminal-screen {
-    font-size: clamp(7px, 2.1vw, 13px);
+    font-size: 12px;
   }
   .story-caption {
     gap: 20px;
@@ -5924,7 +5924,8 @@ html.lenis body {
   container-type: inline-size;
 }
 .terminal-screen {
-  font-size: clamp(7px, 2.25cqw, 16px);
+  font-size: clamp(12px, 2.25cqw, 16px);
+  line-height: 1.5;
 }
 .preview-strip {
   user-select: none;
@@ -6247,7 +6248,7 @@ html.lenis body {
   display: inline-block;
   width: 2px;
   height: 20px;
-  background: #007b9e;
+  background: var(--accent);
 }
 .intro-card-flash {
   position: absolute;
@@ -7735,7 +7736,7 @@ html.lenis body {
     display: none;
   }
   .product-app .app-nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: 4px;
     margin: 0;
   }
@@ -9036,6 +9037,9 @@ button:disabled:hover {
 .product-app .key-attack {
   display: grid;
   gap: 6px;
+  justify-content: stretch;
+  justify-items: start;
+  align-content: center;
   text-align: left;
   min-height: 88px;
   padding: 14px 16px;
@@ -9165,6 +9169,7 @@ button:disabled:hover {
   .product-app .close-table td {
     border: 0;
     padding: 4px 14px;
+    height: auto;
   }
   .product-app .close-table td::before {
     content: attr(data-label);
@@ -9451,5 +9456,70 @@ button:disabled:hover {
   }
   .v2-card {
     padding: 18px;
+  }
+}
+
+/* ---------- round 2 (1 Dec) ---------- */
+.terminal-screen span {
+  white-space: normal;
+}
+.terminal-screen .terminal-word {
+  display: inline-block;
+  min-height: 0;
+  white-space: nowrap;
+}
+.terminal-screen {
+  padding-top: 2%;
+}
+.product-app .app-env-meta {
+  color: var(--text-2);
+}
+.product-app .nav-short {
+  display: none;
+}
+.product-app .app-address {
+  display: block;
+  margin-top: 4px;
+}
+.product-app .close-table td[data-label="Vendor"] .app-address {
+  margin-bottom: 8px;
+}
+.v2-inbox-grid,
+.v2-split {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 820px;
+}
+.v2-paper {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  column-gap: 20px;
+}
+.v2-paper-head {
+  grid-row: 1 / span 3;
+  flex-direction: column;
+  align-self: start;
+}
+.v2-paper > *:not(.v2-paper-head) {
+  grid-column: 2;
+}
+@media (max-width: 700px) {
+  .v2-paper {
+    display: block;
+  }
+  .v2-paper-head {
+    flex-direction: row;
+  }
+  .product-app .app-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+@media (max-width: 420px) {
+  .product-app .nav-full {
+    display: none;
+  }
+  .product-app .nav-short {
+    display: inline;
   }
 }

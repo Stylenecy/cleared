@@ -102,12 +102,13 @@ export default function Key() {
     : "";
   return (
     <AppShell active="/key" config={config}>
+      <main className="desk">
       <PageHeader
         title="The agent's private key"
         description="This key signs Clerk's payments on Aevum testnet. It is public on purpose. Use it."
       />
       <Card className="key-card">
-        <p className="key-label">Agent private key · Aevum testnet · public by design</p>
+        <p className="key-label">Agent private key · Aevum testnet · public on purpose</p>
         {key ? (
           <code className="key-value" aria-label="Agent private key">
             {shown ? key : `${key.slice(0, 10)}${"•".repeat(20)}${key.slice(-6)}`}
@@ -148,10 +149,15 @@ export default function Key() {
           </button>
         </div>
         {book?.publicAgent && (
-          <p className="key-address">
-            Address <Address value={book.publicAgent} /> · its wallet holds only testnet gas. Transactions from this key
-            outside the Cleared book are not ours. Never publish a key that holds funds.
-          </p>
+          <>
+            <p className="key-address">
+              Address <Address value={book.publicAgent} />
+            </p>
+            <p className="key-address">
+              Its wallet holds only testnet gas. Transactions from this key outside the Cleared book are not ours. Never
+              publish a key that holds funds.
+            </p>
+          </>
         )}
       </Card>
 
@@ -218,7 +224,11 @@ export default function Key() {
       </ul>
 
       <SectionHeader title="Or use your own tools" />
-      <pre className="key-cmd">{cmd}</pre>
+      {cmd ? (
+        <pre className="key-cmd">{cmd}</pre>
+      ) : (
+        <p className="close-loading">{bookFailed ? "The command needs the record, which could not be read." : "Reading the record from Aevum…"}</p>
+      )}
 
       {bookFailed && (
         <div className="notice danger" role="alert">
@@ -228,8 +238,10 @@ export default function Key() {
       {book && (
         <section aria-label="Public record">
           <p className="close-summary">
-            {book.publicAttempts.length === 1 ? "1 public attempt" : `${book.publicAttempts.length} public attempts`} with this key{" "}
-            {book.publicAttempts.length === 1 ? "has" : "have"} been refused. {book.summary.paid} of {book.summary.approved} approved bills{" "}
+            {book.publicAttempts.length === 0
+              ? "No stranger has tried yet. Our own test runs are listed on the month-end close."
+              : `${book.publicAttempts.length} public ${book.publicAttempts.length === 1 ? "attempt" : "attempts"} with this key ${book.publicAttempts.length === 1 ? "has" : "have"} been refused.`}{" "}
+            {book.summary.paid} of {book.summary.approved} approved bills{" "}
             {book.summary.paid === 1 ? "has" : "have"} been paid exactly as approved.
           </p>
           <p className={"close-summary " + (book.summary.leftWithoutBill === "0.00" ? "close-balanced" : "close-unbalanced")}>
@@ -241,6 +253,7 @@ export default function Key() {
       <p className="close-meta">
         The full record, with every receipt: <Link href="/close">month-end close</Link>.
       </p>
+      </main>
     </AppShell>
   );
 }

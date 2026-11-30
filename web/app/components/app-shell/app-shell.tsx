@@ -13,6 +13,7 @@ const navigation = [
   {
     href: "/close",
     label: "Month-end close",
+    short: "Close",
     path: "M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z M9 8h6 M9 12h6",
   },
   // The model test from 27 Nov stays reachable: it is where a poisoned invoice fools the live model.
@@ -47,11 +48,10 @@ function NetworkStatus({
   return (
     <div className="app-network" role="status">
       <p className="app-env-row">
-        <span className={config ? "network-dot" : "network-dot pending"} />
         <span className="app-env-name">{name}</span>
         {chain && (
           <span className="app-env-meta" title={`Chain ID ${chain}`}>
-            {chain}
+            · chain {chain}
           </span>
         )}
       </p>
@@ -96,6 +96,7 @@ export function AppShell({
               href={item.href}
               aria-current={active === item.href ? "page" : undefined}
               title={item.label}
+              aria-label={item.label}
             >
               <svg
                 width="22"
@@ -110,7 +111,8 @@ export function AppShell({
               >
                 <path d={item.path} />
               </svg>
-              <span>{item.label}</span>
+              <span className="nav-full">{item.label}</span>
+              <span className="nav-short" aria-hidden="true">{"short" in item ? item.short : item.label}</span>
             </Link>
           ))}
         </nav>

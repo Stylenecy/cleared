@@ -14,6 +14,9 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("Cache-Control", "private, no-store");
+  // The commit this deployment was built from (set with `vercel deploy --env CLEARED_BUILD_SHA=...`).
+  const build = process.env.CLEARED_BUILD_SHA;
+  if (build && /^[0-9a-f]{7,40}$/.test(build)) response.headers.set("x-cleared-build", build);
   return response;
 }
 export const config = {

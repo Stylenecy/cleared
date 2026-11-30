@@ -144,7 +144,7 @@ export function DeskIntro() {
           </div>
           <div>
             <h2 id="widgets-title">Clerk, your payables clerk.</h2>
-            <p>Reads every invoice on its due date. The bill book has the final say.</p>
+            <p>Reads every invoice on its due date. Then it claims the payment.</p>
           </div>
         </div>
         <div className="widget-grid">
@@ -165,8 +165,8 @@ export function DeskIntro() {
                 className={frozen ? "widget-status frozen" : "widget-status"}
               >
                 {frozen
-                  ? "FROZEN · OWNER CONTROL"
-                  : "ACTIVE · PAYMENTS ENABLED"}
+                  ? "FREEZE ON · NO CLAIM PAYS"
+                  : "FREEZE OFF · PAYMENTS ENABLED"}
               </span>
             </div>
             <h3>One switch. Every agent payment.</h3>

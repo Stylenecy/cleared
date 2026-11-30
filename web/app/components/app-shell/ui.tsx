@@ -70,9 +70,6 @@ export function StatusChip({
       }
       title={label}
     >
-      <span aria-hidden="true">
-        {positive ? "✓" : warning ? "◷" : neutral ? "○" : "×"}
-      </span>
       {label}
       {hold > 0n && <> · {holdClock(hold)}</>}
     </span>

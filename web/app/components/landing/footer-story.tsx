@@ -133,7 +133,7 @@ export function FooterStory() {
             <dd>44005</dd>
           </dl>
           <div className="receipt-barcode" />
-          <small>THE MODEL READS. THE BILL BOOK DECIDES.</small>
+          <small>REFUSED: ADDRESS DIFFERS FROM THE APPROVED BILL.</small>
         </div>
         <img
           className="studio-object printer-image"
@@ -158,16 +158,15 @@ export function FooterStory() {
       </div>
       <div className="conviction-sticker">
         <strong>
-          THE MODEL
+          EXACT MATCH
           <br />
-          READS.
+          IS PAID.
         </strong>
         <em>
-          THE BOOK
+          ANYTHING ELSE
           <br />
-          DECIDES.
+          IS REFUSED.
         </em>
-        <span>ENFORCED BY CONTRACT</span>
       </div>
     </section>
   );

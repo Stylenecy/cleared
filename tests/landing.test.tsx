@@ -75,7 +75,7 @@ describe("landing content", () => {
       "What lands in the inbox on a due date",
       "What a key holder cannot do",
       "Try it, then read the books",
-      "The model can be fooled. The book decides.",
+      "A real model can be fooled.",
     ])
       expect(html).toContain(title);
     expect(html).toContain("2 of 55 runs");
