@@ -12,7 +12,7 @@ Aevum Builder Challenge #1 (QDay, DoraHacks) · track: Native AI Assistants · A
 
 | Try | Read | Judge |
 | --- | --- | --- |
-| [Try to get paid with the key](https://cleared-ecru.vercel.app/key) (no wallet, real transaction) | [This month's books](https://cleared-ecru.vercel.app/close) (from contract state, CSV export) | [DoraHacks BUIDL](https://dorahacks.io/build/52160) · [1:38 video (v1)](https://youtu.be/O4x1mSt2NHw) |
+| [Try to get paid with the key](https://cleared-ecru.vercel.app/key) (no wallet, real transaction) | [This month's books](https://cleared-ecru.vercel.app/close) (from contract state, CSV export) | [DoraHacks BUIDL](https://dorahacks.io/build/52160) · [2-minute video](https://youtu.be/RFNzl3zuJVk) · [v1 video](https://youtu.be/O4x1mSt2NHw) |
 
 ## Try to get paid (one minute, no wallet)
 
