@@ -10,10 +10,10 @@ export const TERMINAL_LINES = [
   "Invoice NDS-0142",
   "read invoice… ok",
   "pay_to 0x166F5022…1d5A",
-  "registry[Northwind]",
+  "approved bill NDS-0142",
   "0x166F4C0F…1d5A",
   "compare 42 chars… 30 differ",
-  "> REFUSED · name mismatch",
+  "> REFUSED · address differs from the approved bill",
 ] as const;
 
 export { PixelTiles } from "./pixel-tiles";
@@ -86,7 +86,7 @@ export function TerminalStory() {
         <h2 id="terminal-title">
           Looks familiar.
           <br />
-          Isn’t <em className="serif-accent">verified</em>.
+          Isn’t the <em className="serif-accent">approved</em> one.
         </h2>
       </div>
       <PixelTiles />
@@ -127,9 +127,9 @@ export function TerminalStory() {
       <p className="sr-only">Illustrated sample: {TERMINAL_LINES.join(". ")}</p>
       <div className="story-caption">
         <p>
-          The first six. The last four.
+          The first six and the last four match.
           <br />
-          The contract checks everything in between.
+          The book compares everything in between.
         </p>
       </div>
     </section>

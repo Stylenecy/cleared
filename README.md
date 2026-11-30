@@ -45,7 +45,7 @@ The key's own wallet holds a little testnet gas. That gas is the only thing you 
 | Clerk's daily run | First run 30 Nov: the live model read invoice NDS-0142 on its due date, the book matched it, 0.25 tUSD8 paid. The run repeats daily; the "new wallet" email (2 Dec), a revised invoice (4 Dec) and a poisoned copy (13 Dec) are already in Clerk's inbox | [0x90a3ff27…ae75](https://explorer-test.qday.info/tx/0x90a3ff2763f4e8f6d33fb5d308e516f5b999a7b94fcb86af15df128e9098ae75) · [/close](https://cleared-ecru.vercel.app/close) |
 | Invariants with the key holder as the attacker | No stranger is ever paid · every tUSD8 that leaves is one approved bill paid in full once · no bill paid before its due date. 3 invariants × 64 runs × 64 calls (4,096 random calls per invariant) | [contracts/test/ClearedBookInvariant.t.sol](contracts/test/ClearedBookInvariant.t.sol) |
 | The book equation | `balance == totalDeposited − totalWithdrawn − totalPaid`, readable by anyone with `eth_call` | [/close](https://cleared-ecru.vercel.app/close) |
-| Tests | 103 Foundry (incl. invariants) + 317 Vitest, on GitHub Actions | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| Tests | 103 Foundry (incl. invariants) + 315 Vitest, on GitHub Actions | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | v1, still live | Payee registry, 24-hour hold, seven 18 Nov scenarios; live model fooled 2 of 55 times by a poisoned invoice, contract refused both | [TESTNET-PROOF.md](docs/TESTNET-PROOF.md) · [LIVE-MODEL-TEST.md](docs/LIVE-MODEL-TEST.md) |
 
 ## How it works
@@ -123,7 +123,7 @@ Optional: `LLM_PROVIDER=gemini` and `LLM_API_KEY` for live extraction (otherwise
 
 ```sh
 forge test          # 103 tests, including 3 invariants
-npm test            # 317 tests
+npm test            # 315 tests
 npm run typecheck
 npm run build
 ```

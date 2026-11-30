@@ -61,12 +61,19 @@ mark(62, 48, 1.1);
 ctx.fillStyle = token("ink");
 ctx.font = '800 35px "Cleared Body"';
 ctx.fillText("Cleared", 126, 90);
-ctx.font = '800 64px "Cleared Display"';
-ctx.fillText("Let your agent pay.", 64, 250);
-ctx.fillText("Keep the last word.", 64, 335);
+// Headline sized to fit: Archivo Wide runs wide.
+function fit(text, max, size) {
+  let px = size;
+  do ctx.font = `800 ${px}px "Cleared Display"`;
+  while (ctx.measureText(text).width > max && --px > 20);
+}
+fit("Our AI pays our contractors.", 1072, 64);
+ctx.fillText("Our AI pays our contractors.", 64, 250);
+ctx.fillStyle = token("blue");
+ctx.fillText("Here is its private key.", 64, 335);
 ctx.font = '400 23px "Cleared Body"';
 ctx.fillStyle = token("muted");
-ctx.fillText("A payee registry. A guarded vault. Built on Aevum.", 68, 404);
+ctx.fillText("Accounts payable for DAOs on Aevum. The bill book decides.", 68, 404);
 ctx.save();
 ctx.translate(956, 466);
 ctx.rotate(-0.12);
@@ -80,8 +87,10 @@ ctx.fillText("REFUSED", 0, 10);
 ctx.restore();
 ctx.font = '400 17px "Cleared Body"';
 ctx.fillStyle = token("muted");
-ctx.fillText("Invoice extraction meets contract-enforced payees.", 68, 565);
+ctx.fillText("The worst you can do with it is pay our bills on time.", 68, 565);
 await writeFile("web/public/og.png", await canvas.encode("png"));
+// JPEG copy for link previews (WhatsApp drops large PNGs).
+await writeFile("web/public/og.jpg", await canvas.encode("jpeg", 88));
 const icon = createCanvas(180, 180),
   iconCtx = icon.getContext("2d");
 iconCtx.fillStyle = token("background");

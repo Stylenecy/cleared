@@ -7,20 +7,19 @@ export const metadata: Metadata = {
   // Link previews (WhatsApp, X, Telegram) must fetch the image from the public domain;
   // per-deployment URLs sit behind Vercel login and return 302.
   metadataBase: new URL("https://cleared-ecru.vercel.app"),
-  title: "Cleared | Stablecoin invoices with contract-enforced payees",
+  title: "Cleared | Our AI pays our contractors. Here is its private key.",
   description:
-    "For DAOs and web3 teams paying contractors in stablecoins. Your AI agent reads and pays the invoice; the contract refuses any address that isn't the verified one.",
+    "Accounts payable for DAOs on Aevum. The treasury approves the bills once; Clerk, our AI agent, pays each on its due date; the contract refuses anything else. The agent key is public. The worst you can do with it is pay our bills on time.",
   icons: { icon: "/favicon.svg", apple: "/apple-touch-icon.png" },
   openGraph: {
-    title: "Let your agent pay. Keep the last word.",
-    description:
-      "For DAOs and web3 teams paying contractors in stablecoins. Your AI agent reads and pays the invoice; the contract refuses any address that isn't the verified one.",
+    title: "Our AI pays our contractors. Here is its private key.",
+    description: "The worst you can do with it is pay our bills on time. Accounts payable for DAOs on Aevum.",
     images: [
       {
         url: "/og.jpg",
         width: 1200,
         height: 630,
-        alt: "Cleared. Let your agent pay. Keep the last word.",
+        alt: "Cleared. Our AI pays our contractors. Here is its private key.",
       },
     ],
     type: "website",

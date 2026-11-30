@@ -17,7 +17,7 @@ import snapshot from "./book-snapshot.json";
 export const AEVUM_RPC = "https://rpc-test.qday.info";
 export const EXPLORER = "https://explorer-test.qday.info";
 /** Live log scan window on top of the committed snapshot (Aevum: 1,000 blocks per eth_getLogs, ~1 block/s). */
-const LIVE_RANGES = 60n;
+const LIVE_RANGES = 150n;
 
 /** Public, non-secret configuration of the public bill book. */
 export function bookConfig() {
@@ -129,7 +129,7 @@ export async function loadBook(): Promise<BookResponse> {
   for (let a = from; a <= latest; a += 1000n) ranges.push([a, a + 999n > latest ? latest : a + 999n]);
   let next = 0;
   await Promise.all(
-    Array.from({ length: 8 }, async () => {
+    Array.from({ length: 12 }, async () => {
       while (next < ranges.length) {
         const [a, b] = ranges[next++];
         logs.push(...(await getLogs(client, cfg.book, a, b)));
@@ -152,7 +152,8 @@ export async function loadBook(): Promise<BookResponse> {
   );
 
   const gas = cfg.publicAgent ? await client.getBalance({ address: cfg.publicAgent }).catch(() => undefined) : undefined;
-  const historyFromBlock = usable ? cfg.deployBlock : from;
+  // Full history only when the live scan starts right where the snapshot ends.
+  const historyFromBlock = usable && from === known ? cfg.deployBlock : from;
   const data: BookResponse = {
     ...buildBook(cfg.book, stateBills, logs, origins, totals),
     book: cfg.book,

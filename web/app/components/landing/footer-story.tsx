@@ -91,21 +91,22 @@ export function FooterStory() {
       <PixelTiles />
       <div className="footer-story-copy">
         <h2 id="start-title">
-          Getting
+          Take the key.
           <br />
-          started is
+          Try to
           <br />
-          <em className="serif-accent">simple</em>.
+          <em className="serif-accent">get paid</em>.
         </h2>
         <p>
-          Bring an invoice. Try a poisoned address.
+          Press a button on the key page.
           <br />
-          Watch where the money stops.
+          Read the book’s answer on the month-end close.
         </p>
         <div className="desk-actions">
-          <PillLink href="/attack" primary>
-            Open the attack lab
+          <PillLink href="/key" primary>
+            Try to get paid
           </PillLink>
+          <PillLink href="/close">Open the month-end close</PillLink>
           <PillLink href="https://github.com/Stylenexy/cleared#readme" external>
             Read the README
           </PillLink>
@@ -115,31 +116,31 @@ export function FooterStory() {
         <div className="contact-shadow" aria-hidden="true" />
         <div className="printed-receipt">
           <span>ILLUSTRATED SAMPLE</span>
-          <strong>CLEARED RECEIPT</strong>
+          <strong>BOOK ANSWER</strong>
           <hr />
           <dl>
-            <dt>vault</dt>
-            <dd>0x8fba…d13c</dd>
-            <dt>payee</dt>
+            <dt>bill</dt>
+            <dd>NDS-0145</dd>
+            <dt>claim</dt>
             <dd>
-              Northwind
+              Lookalike
               <br />
-              Design Studio
+              address
             </dd>
-            <dt>status</dt>
-            <dd>verified</dd>
+            <dt>result</dt>
+            <dd>refused</dd>
             <dt>chain</dt>
             <dd>44005</dd>
           </dl>
           <div className="receipt-barcode" />
-          <small>THE DESTINATION IS THE DECISION.</small>
+          <small>THE MODEL READS. THE BILL BOOK DECIDES.</small>
         </div>
         <img
           className="studio-object printer-image"
           src="/objects/printer.webp"
           width={1058}
           height={794}
-          alt="A clearing desk printer issuing an illustrated verified payee receipt."
+          alt="A clearing desk printer issuing an illustrated answer slip."
           loading="lazy"
           decoding="async"
         />
@@ -150,23 +151,23 @@ export function FooterStory() {
           src="/objects/clerk-sticker.webp"
           width={685}
           height={859}
-          alt="Clerk gives the verified destination a thumbs up."
+          alt="Clerk gives a thumbs up."
           loading="lazy"
           decoding="async"
         />
       </div>
       <div className="conviction-sticker">
         <strong>
-          AI CAN
+          THE MODEL
           <br />
-          BE FOOLED.
+          READS.
         </strong>
         <em>
-          MONEY
+          THE BOOK
           <br />
-          CAN’T.
+          DECIDES.
         </em>
-        <span>ENFORCED BY CONTRACT ↗</span>
+        <span>ENFORCED BY CONTRACT</span>
       </div>
     </section>
   );

@@ -155,3 +155,11 @@ describe("Clerk's sending run", () => {
     expect(isScheduledRun("Bearer short", "short")).toBe(false);
   });
 });
+
+describe("origin labels", () => {
+  it("say that calldata tags are self-declared", async () => {
+    const { ORIGIN_LABEL } = await import("../web/lib/book");
+    expect(ORIGIN_LABEL.web).toBe("Someone on /key (self-declared tag)");
+    for (const origin of ["clerk", "ops", "web"] as const) expect(ORIGIN_LABEL[origin]).toContain("self-declared");
+  });
+});

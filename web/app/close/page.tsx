@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BookResponse } from "../../lib/book-chain";
-import type { Attempt } from "../../lib/book";
+import { ORIGIN_LABEL, type Attempt } from "../../lib/book";
 import type { Config } from "../../lib/client";
 import { AppShell } from "../components/app-shell/app-shell";
 import { Address, Card, PageHeader, SectionHeader, StatusChip } from "../components/app-shell/ui";
@@ -24,8 +24,9 @@ function Attempts({ list, empty }: { list: Attempt[]; empty: React.ReactNode }) 
           <span className="close-attempt-try">
             tried {a.amount} tUSD8 to <Address value={a.payee} copy={false} />
           </span>
+          <span className="close-meta close-attempt-origin">{ORIGIN_LABEL[a.origin]}</span>
           <a href={tx(a.txHash)} target="_blank" rel="noreferrer">
-            tx ↗
+            tx (explorer)
           </a>
         </li>
       ))}
@@ -81,23 +82,15 @@ export default function Close() {
       {loading && !book && <p className="close-loading">Reading the bill book from Aevum…</p>}
       {s && book && (
         <>
-          <section className="close-totals" aria-label="Book totals">
-            <Card>
-              <span className="close-label">Approved bills</span>
-              <strong>{s.approved}</strong>
-            </Card>
-            <Card>
-              <span className="close-label">Paid exactly as approved</span>
-              <strong>{s.paid}</strong>
-            </Card>
-            <Card>
-              <span className="close-label">Still owed</span>
-              <strong>{s.owed}</strong>
-            </Card>
-            <Card className={s.leftWithoutBill === "0.00" ? "close-balanced" : "close-unbalanced"}>
-              <span className="close-label">tUSD8 that left without a bill</span>
-              <strong>{s.leftWithoutBill}</strong>
-            </Card>
+          <section aria-label="Book totals">
+            <p className="close-summary">
+              {s.approved} bills are approved. {s.paid} {s.paid === 1 ? "is" : "are"} paid exactly as approved and {s.owed}{" "}
+              {s.owed === 1 ? "is" : "are"} still owed
+              {s.cancelled > 0 ? `, ${s.cancelled} cancelled` : ""}.
+            </p>
+            <p className={"close-summary " + (s.leftWithoutBill === "0.00" ? "close-balanced" : "close-unbalanced")}>
+              tUSD8 that left without a bill: {s.leftWithoutBill}.
+            </p>
           </section>
           <p className="close-meta close-equation">
             Book equation, from contract state: deposited {s.deposited} − withdrawn {s.withdrawn} − paid {s.paidOut} ={" "}
@@ -105,7 +98,12 @@ export default function Close() {
           </p>
 
           <SectionHeader title="Bills" />
-          <div className="close-table-wrap">
+          <div
+            className="close-table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-label="Approved bills, scrollable table"
+          >
             <table className="close-table">
               <thead>
                 <tr>
@@ -135,14 +133,14 @@ export default function Close() {
                     <td data-label="Receipt">
                       {b.paidTx ? (
                         <a href={tx(b.paidTx)} target="_blank" rel="noreferrer">
-                          Payment ↗
+                          Payment
                         </a>
                       ) : b.paidBlock ? (
                         <a href={`${EXPLORER}/block/${b.paidBlock}`} target="_blank" rel="noreferrer">
-                          Block {b.paidBlock} ↗
+                          Block {b.paidBlock}
                         </a>
                       ) : (
-                        <span className="close-meta">—</span>
+                        <span className="close-meta">None yet</span>
                       )}
                     </td>
                   </tr>
@@ -168,8 +166,8 @@ export default function Close() {
           </SectionHeader>
           <Attempts list={book.testAttempts} empty="None." />
           <p className="close-note">
-            Origins come from a tag each sender adds to its transaction. Anyone can copy a tag, so treat them as labels, not proof.
-            History covers block {book.historyFromBlock} onward.
+            Origin labels come from a tag each sender adds to its own transaction. The tag is self-declared: anyone can copy
+            it, so read it as a label, not as proof of who sent the claim. History covers block {book.historyFromBlock} onward.
           </p>
         </>
       )}

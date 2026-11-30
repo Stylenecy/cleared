@@ -30,15 +30,18 @@ const invoice: Invoice = {
 };
 
 describe("inner application presentation", () => {
-  it("keeps all four destinations available with exactly one active page", () => {
+  it("navigates the v2 pages with exactly one active page", () => {
     const html = renderToStaticMarkup(
-      <AppShell active="/app/keys" config={config}>
-        <main>Controls</main>
+      <AppShell active="/key" config={config}>
+        <main>Key</main>
       </AppShell>,
     );
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    for (const href of ["/try", "/attack", "/app", "/app/keys"])
+    for (const href of ["/key", "/close", "/attack"])
       expect(html).toContain(`href="${href}"`);
+    // The v1 vault pages stay live as evidence but are not in the v2 navigation.
+    for (const href of ["/try", "/app", "/app/keys"])
+      expect(html).not.toContain(`href="${href}"`);
     expect(html).toContain("Testnet prototype · Not audited");
   });
   it("never invents a network or live payment state before data is available", () => {

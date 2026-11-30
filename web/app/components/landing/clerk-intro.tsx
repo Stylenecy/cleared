@@ -108,7 +108,7 @@ export function ClerkIntro({ agentKey }: { agentKey?: string }) {
             src="/clerk-hd/hi.webp"
             width={805}
             height={1100}
-            alt="Clerk welcomes you to the vault."
+            alt="Clerk waves hello."
             decoding="async"
             loading="eager"
             fetchPriority="high"

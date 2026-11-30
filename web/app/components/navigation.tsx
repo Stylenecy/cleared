@@ -71,9 +71,8 @@ export function Navigation() {
         <span ref={highlight} className="nav-highlight" aria-hidden="true" />
         {[
           ["/key", "Public key"],
-          ["/close", "Books"],
+          ["/close", "Month-end close"],
           ["/attack", "Attack lab"],
-          ["/app/keys", "Controls"],
         ].map(([href, label]) => (
           <a
             href={href}

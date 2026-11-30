@@ -5,7 +5,6 @@ import {
   poisonAddress,
 } from "../web/app/components/landing/address-diff";
 import { AddressComparison } from "../web/app/components/landing/address-comparison";
-import { TryClerk } from "../web/app/components/landing/try-clerk";
 import { KOPI_PAGI, KOPI_PAGI_LOOKALIKES } from "../web/lib/sample-addresses";
 
 describe("local registry preview", () => {
@@ -80,20 +79,6 @@ describe("local registry preview", () => {
     const next = poisonAddress(KOPI_PAGI, previous, generator());
     expect(next.toLowerCase()).not.toBe(KOPI_PAGI.toLowerCase());
     expect(next.toLowerCase()).not.toBe(previous.toLowerCase());
-  });
-
-  it("renders an accessible editable preview with honest local-only copy", () => {
-    const html = renderToStaticMarkup(<TryClerk />);
-    expect(html).toContain(`value="${KOPI_PAGI_LOOKALIKES[0]}"`);
-    expect(html).toContain('maxLength="42"');
-    expect(html).toContain('for="clerk-address"');
-    expect(html).toContain('role="status"');
-    expect(html).toContain("Poison the address");
-    expect(html.match(/data-cursor="Play"/g)).toHaveLength(2);
-    expect(html).toContain("Use the real address");
-    expect(html).toContain("Refused. 30 characters differ");
-    expect(html).toContain("Local preview of the registry rule.");
-    expect(html).toContain('href="/attack"');
   });
 
   it("compares complete addresses as text without link semantics", () => {

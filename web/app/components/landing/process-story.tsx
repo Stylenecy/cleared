@@ -15,7 +15,7 @@ const steps = [
   {
     word: "Match",
     copy: "The book compares vendor, address, amount and invoice with the bill you approved.",
-    list: ["Approved bill", "Due date", "Verified vendor"],
+    list: ["Approved bill", "Due date", "Registered vendor"],
   },
   {
     word: "Pay*",
@@ -152,7 +152,6 @@ export function ProcessStory() {
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            <span className="paper-corner">↗</span>
           </article>
         ))}
       </div>

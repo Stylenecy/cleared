@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { BookResponse } from "../../lib/book-chain";
 import type { Config } from "../../lib/client";
 import { PUBLIC_AGENT_KEY_MISSING } from "../../lib/public-agent";
+import { checkAddressInput } from "../../lib/address-input";
 import { AppShell } from "../components/app-shell/app-shell";
 import { Address, Card, PageHeader, SectionHeader, StatusChip } from "../components/app-shell/ui";
 
@@ -33,41 +34,57 @@ export default function Key() {
   const [shown, setShown] = useState(true);
   const [config, setConfig] = useState<Config>();
   const [key, setKey] = useState("");
-  const [keyState, setKeyState] = useState<"loading" | "ready" | "missing">("loading");
+  const [keyState, setKeyState] = useState<"loading" | "ready" | "missing" | "failed">("loading");
+  const [bookFailed, setBookFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   async function load() {
     try {
       const response = await fetch("/api/book");
-      if (response.ok) setBook(await response.json());
+      if (!response.ok) throw new Error();
+      setBook(await response.json());
+      setBookFailed(false);
     } catch {
-      /* the board stays on its last value */
+      setBookFailed(true);
     }
   }
-  useEffect(() => {
-    void load();
+  function loadKey() {
+    setKeyState("loading");
     fetch("/api/key")
-      .then((r) => (r.ok ? r.json() : undefined))
+      .then(async (r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
       .then((k) => {
         if (k?.key) {
           setKey(k.key);
           setKeyState("ready");
         } else setKeyState("missing");
       })
-      .catch(() => setKeyState("missing"));
+      .catch(() => setKeyState("failed"));
+  }
+  useEffect(() => {
+    void load();
+    loadKey();
     fetch("/api/config")
       .then((r) => (r.ok ? r.json() : undefined))
       .then((c) => c && setConfig(c))
       .catch(() => undefined);
   }, []);
+  const toState = checkAddressInput(to);
 
   async function attack(kind: Kind, label: string) {
+    if (kind === "pay-me" && toState === "invalid") {
+      setError("");
+      return;
+    }
     setBusy(kind);
     setError("");
     try {
       const response = await fetch("/api/key/attack", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(kind === "pay-me" && /^0x[\da-fA-F]{40}$/.test(to) ? { kind, to } : { kind }),
+        body: JSON.stringify(kind === "pay-me" && toState === "valid" ? { kind, to } : { kind }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "The attack could not be sent.");
@@ -96,7 +113,18 @@ export default function Key() {
             {shown ? key : `${key.slice(0, 10)}${"•".repeat(20)}${key.slice(-6)}`}
           </code>
         ) : (
-          <code className="key-value">{keyState === "loading" ? "Reading the key from the server…" : PUBLIC_AGENT_KEY_MISSING}</code>
+          <code className="key-value">
+            {keyState === "loading"
+              ? "Reading the key from the server…"
+              : keyState === "failed"
+                ? "The key could not be read from the server."
+                : PUBLIC_AGENT_KEY_MISSING}
+          </code>
+        )}
+        {keyState === "failed" && (
+          <div className="notice danger" role="alert">
+            The server did not answer. <button type="button" className="button" onClick={loadKey}>Retry</button>
+          </div>
         )}
         <div className="actions">
           <button type="button" className="button" onClick={() => setShown((v) => !v)}>
@@ -106,9 +134,17 @@ export default function Key() {
             type="button"
             className="button"
             disabled={!key}
-            onClick={() => void navigator.clipboard.writeText(key).catch(() => undefined)}
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(key)
+                .then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 2000);
+                })
+                .catch(() => undefined)
+            }
           >
-            Copy key
+            {copied ? "Copied" : "Copy key"}
           </button>
         </div>
         {book?.publicAgent && (
@@ -120,12 +156,31 @@ export default function Key() {
       </Card>
 
       <SectionHeader title="Try it from here">
-        <span className="close-meta">Each button sends a real transaction signed with the public key.</span>
+        <span className="close-meta">
+          Each button sends a real transaction signed with the public key. The buttons never send a claim that would pay:
+          they only send claims the book will refuse.
+        </span>
       </SectionHeader>
       <label className="key-to">
         Your address (for “Pay myself”, optional)
-        <input value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="0x…" spellCheck={false} />
+        <input
+          value={to}
+          onChange={(e) => setTo(e.target.value.trim())}
+          placeholder="0x…"
+          spellCheck={false}
+          aria-invalid={toState === "invalid"}
+          aria-describedby="key-to-note"
+        />
       </label>
+      <p
+        id="key-to-note"
+        className={toState === "invalid" ? "notice danger" : "close-meta"}
+        role={toState === "invalid" ? "alert" : undefined}
+      >
+        {toState === "invalid"
+          ? "That is not an address. Use 0x followed by 40 hex characters, or clear the field. Pay myself is not sent until it is fixed."
+          : "Leave it empty and Pay myself sends the 1 tUSD8 to our lookalike address instead of yours."}
+      </p>
       <div className="key-attacks">
         {ATTACKS.map((a) => (
           <button
@@ -153,7 +208,7 @@ export default function Key() {
             <span>{r.reason}</span>
             {r.explorer ? (
               <a href={r.explorer} target="_blank" rel="noreferrer">
-                Your transaction ↗
+                Your transaction (explorer)
               </a>
             ) : (
               <span className="close-meta">{r.note}</span>
@@ -165,24 +220,22 @@ export default function Key() {
       <SectionHeader title="Or use your own tools" />
       <pre className="key-cmd">{cmd}</pre>
 
+      {bookFailed && (
+        <div className="notice danger" role="alert">
+          The record could not be read from Aevum. <button type="button" className="button" onClick={() => void load()}>Retry</button>
+        </div>
+      )}
       {book && (
-        <section className="close-totals" aria-label="Public record">
-          <Card>
-            <span className="close-label">Public attempts refused</span>
-            <strong>{book.publicAttempts.length}</strong>
-          </Card>
-          <Card>
-            <span className="close-label">Bills paid exactly as approved</span>
-            <strong>{book.summary.paid}</strong>
-          </Card>
-          <Card className={book.summary.leftWithoutBill === "0.00" ? "close-balanced" : "close-unbalanced"}>
-            <span className="close-label">tUSD8 that left without a bill</span>
-            <strong>{book.summary.leftWithoutBill}</strong>
-          </Card>
-          <Card>
-            <span className="close-label">Gas left in the key's wallet (the only thing you can take)</span>
-            <strong>{book.publicAgentGas ?? "?"}</strong>
-          </Card>
+        <section aria-label="Public record">
+          <p className="close-summary">
+            {book.publicAttempts.length === 1 ? "1 public attempt" : `${book.publicAttempts.length} public attempts`} with this key{" "}
+            {book.publicAttempts.length === 1 ? "has" : "have"} been refused. {book.summary.paid} of {book.summary.approved} approved bills{" "}
+            {book.summary.paid === 1 ? "has" : "have"} been paid exactly as approved.
+          </p>
+          <p className={"close-summary " + (book.summary.leftWithoutBill === "0.00" ? "close-balanced" : "close-unbalanced")}>
+            tUSD8 that left without a bill: {book.summary.leftWithoutBill}. Gas left in the key’s wallet (the only thing you can take):{" "}
+            {book.publicAgentGas ?? "unknown"}.
+          </p>
         </section>
       )}
       <p className="close-meta">

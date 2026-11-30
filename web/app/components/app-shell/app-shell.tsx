@@ -12,24 +12,15 @@ const navigation = [
   },
   {
     href: "/close",
-    label: "Close",
+    label: "Month-end close",
     path: "M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z M9 8h6 M9 12h6",
   },
-  { href: "/try", label: "Try it", path: "M3 5h18v14H3z M3 6l9 7 9-7" },
+  // The model test from 27 Nov stays reachable: it is where a poisoned invoice fools the live model.
+  // The v1 vault pages (/try, /app, /app/keys) stay live as evidence but are not in the v2 navigation.
   {
     href: "/attack",
     label: "Attack lab",
     path: "M9 3h6 M10 3v7L4 20h16l-6-10V3 M8 14h8",
-  },
-  {
-    href: "/app",
-    label: "Treasury",
-    path: "m3 7 9-4 9 4-9 4-9-4Z M3 12l9 4 9-4 M3 17l9 4 9-4",
-  },
-  {
-    href: "/app/keys",
-    label: "Controls",
-    path: "M3 6h18 M3 18h18 M3 12h18 M7 3v6 M17 9v6 M9 15v6",
   },
 ];
 

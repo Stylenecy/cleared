@@ -8,7 +8,7 @@ import { PillLink } from "./pill-link";
 import { typingTimeline } from "../../../lib/landing-animation";
 import { Letters } from "./letters";
 
-const CHECK = ["check 0x166F5022…1d5A", "→ Name mismatch"];
+const CHECK = ["check 0x166F5022…1d5A", "→ Address differs from the approved bill"];
 
 export function DeskIntro() {
   const root = useRef<HTMLDivElement>(null);
@@ -133,7 +133,7 @@ export function DeskIntro() {
             Try to get paid with Clerk’s key
           </PillLink>
           <a className="hero-quiet-link" href="/close">
-            or open this month’s books →
+            or open the month-end close
           </a>
         </div>
       </section>
@@ -172,8 +172,8 @@ export function DeskIntro() {
             <h3>One switch. Every agent payment.</h3>
             <p role="status">
               {frozen
-                ? "Every agent payment frozen"
-                : "Freeze the entire payment circuit in a single tap."}
+                ? "Every claim is refused while the book is frozen"
+                : "The owner can freeze the book. While it is frozen, no claim pays."}
             </p>
             <small>Interactive preview · no transaction</small>
           </article>
@@ -187,9 +187,9 @@ export function DeskIntro() {
                 </strong>
               </div>
             </div>
-            <h3>A new address can wait.</h3>
+            <h3>A new vendor can wait.</h3>
             <p>
-              New or changed payees get a 24-hour hold before an agent can pay.
+              A vendor that is new or changed in the registry sits on a 24-hour hold before the book pays it.
             </p>
           </article>
           <article className="desk-widget">
@@ -199,13 +199,13 @@ export function DeskIntro() {
                   <span key={line}>{line}</span>
                 ))}
               </div>
-              <span className="sr-only">Check address. Name mismatch.</span>
+              <span className="sr-only">Check address. Address differs from the approved bill.</span>
               <span className="terminal-caret" />
             </div>
             <h3>Every character gets a vote.</h3>
             <p>
-              A familiar beginning and ending don’t make it the right
-              destination.
+              A lookalike address starts and ends the same. The book
+              compares all of it.
             </p>
           </article>
         </div>

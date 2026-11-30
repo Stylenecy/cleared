@@ -3,16 +3,15 @@ import { Wallpaper } from "./wallpaper";
 import { BrandImage } from "../brand";
 
 import { Clerk } from "./clerk";
+import { PUBLIC_BOOK } from "../../../lib/public-agent";
 
 const REPOSITORY_URL = "https://github.com/Stylenexy/cleared";
 const columns = [
   {
     title: "Product",
     links: [
-      ["Try it", "/try"],
-      ["Attack lab", "/attack"],
-      ["Treasury", "/app"],
-      ["Controls", "/app/keys"],
+      ["Public key", "/key"],
+      ["Month-end close", "/close"],
     ],
   },
   {
@@ -20,15 +19,15 @@ const columns = [
     links: [
       ["Source code", REPOSITORY_URL],
       ["SDK", REPOSITORY_URL],
-      ["Testnet proof", `${REPOSITORY_URL}/blob/main/docs/TESTNET-PROOF.md`],
+      ["Testnet proof", `${REPOSITORY_URL}/blob/main/docs/BOOK-PROOF.md`],
     ],
   },
   {
     title: "Aevum",
     links: [
       [
-        "Vault on explorer",
-        "https://explorer-test.qday.info/address/0x8fba7dd67e294b3ba5ca164748b9f41c03bad13c",
+        "Bill book on explorer",
+        `https://explorer-test.qday.info/address/${PUBLIC_BOOK}`,
       ],
       ["Starter kit", "https://github.com/qday-io/aevum-starter-kit"],
     ],
@@ -42,12 +41,9 @@ export function SiteFooter() {
       <div className="footer-pill-links" aria-label="Continue exploring">
         {[
           ["GitHub", REPOSITORY_URL],
-          [
-            "Aevum explorer",
-            "https://explorer-test.qday.info/address/0x8fba7dd67e294b3ba5ca164748b9f41c03bad13c",
-          ],
-          ["Attack lab", "/attack"],
-          ["Treasury", "/app"],
+          ["Aevum explorer", `https://explorer-test.qday.info/address/${PUBLIC_BOOK}`],
+          ["Public key", "/key"],
+          ["Month-end close", "/close"],
         ].map(([label, href]) => (
           <a
             href={href}
@@ -58,7 +54,7 @@ export function SiteFooter() {
               : {})}
           >
             {label}
-            <span aria-hidden="true">↗</span>
+            
           </a>
         ))}
       </div>
@@ -71,11 +67,7 @@ export function SiteFooter() {
             <BrandImage footer />
             Cleared
           </a>
-          <p>Let your agent pay. Keep the last word.</p>
-          <span className="footer-status">
-            <span className="live-dot" aria-hidden="true" />
-            Live on Aevum testnet
-          </span>
+          <p>The worst you can do with our agent’s key is pay our bills on time.</p>
         </div>
         {columns.map(({ title, links }) => (
           <div className="footer-column" key={title}>

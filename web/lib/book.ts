@@ -28,10 +28,10 @@ export interface StateBill {
 /** Who sent a claim, from the self-declared calldata suffix. Not proof: anyone can copy a tag. */
 export type Origin = "clerk" | "ops" | "web" | "direct";
 export const ORIGIN_LABEL: Record<Origin, string> = {
-  clerk: "Clerk, our agent",
-  ops: "Our test script",
-  web: "Someone on /key",
-  direct: "Someone with their own tools",
+  clerk: "Clerk, our agent (self-declared tag)",
+  ops: "Our test script (self-declared tag)",
+  web: "Someone on /key (self-declared tag)",
+  direct: "Someone with their own tools (no tag)",
 };
 export function originOf(input: string | undefined): Origin {
   const tail = (input ?? "").toLowerCase();

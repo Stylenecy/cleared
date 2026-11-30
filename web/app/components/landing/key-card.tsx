@@ -16,12 +16,18 @@ interface Pulse {
 export function KeyCard({ agentKey }: { agentKey?: string }) {
   const [copied, setCopied] = useState(false);
   const [pulse, setPulse] = useState<Pulse>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     fetch("/api/book")
-      .then((r) => (r.ok ? r.json() : undefined))
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
       .then((book) => {
         if (!alive || !book) return;
+        setFailed(false);
         type Ev = { text: string; txHash: string; block: string };
         const events: Ev[] = [
           ...[...book.publicAttempts, ...book.exceptions, ...book.testAttempts].map(
@@ -49,11 +55,13 @@ export function KeyCard({ agentKey }: { agentKey?: string }) {
             gas: book.publicAgentGas,
           });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
   return (
     <div className="intro-keycard">
       <p className="keycard-label">Clerk’s private key · Aevum testnet · public on purpose</p>
@@ -85,6 +93,20 @@ export function KeyCard({ agentKey }: { agentKey?: string }) {
               block {pulse.block}
             </a>{" "}
             · left without a bill: {pulse.left} tUSD8
+          </>
+        ) : failed ? (
+          <>
+            The bill book on Aevum did not answer.{" "}
+            <button
+              type="button"
+              className="keycard-copy"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
           </>
         ) : (
           "Reading the bill book on Aevum…"
