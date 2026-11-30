@@ -118,9 +118,40 @@ describe("Clerk's inbox", () => {
   });
 });
 
-import { PUBLIC_AGENT_KEY } from "../web/lib/public-agent";
+import { readFileSync } from "node:fs";
+import { publicAgentKey } from "../web/lib/public-agent";
+import { isScheduledRun } from "../web/lib/clerk";
 describe("the agent key", () => {
   it("is not committed to the repository", () => {
-    expect(PUBLIC_AGENT_KEY).not.toMatch(/[\da-fA-F]{64}/);
+    const source = readFileSync(new URL("../web/lib/public-agent.ts", import.meta.url), "utf8");
+    // The only 32-byte hex value allowed in the file is the revoke transaction hash.
+    const revokeTx = "0xca61c67ee00a7c9839af4e9b6842f53111419400545a2fdfd54f77ab7e71b505";
+    expect((source.match(/0x[\da-fA-F]{64}/g) ?? []).filter((h) => h !== revokeTx)).toEqual([]);
+  });
+  it("is served only from the environment, and only when well formed", () => {
+    const before = process.env.CLEARED_PUBLIC_AGENT_KEY;
+    const sample = `0x${"ab".repeat(32)}`;
+    try {
+      process.env.CLEARED_PUBLIC_AGENT_KEY = sample;
+      expect(publicAgentKey()).toBe(sample);
+      process.env.CLEARED_PUBLIC_AGENT_KEY = "0x1234";
+      expect(publicAgentKey()).toBeUndefined();
+      delete process.env.CLEARED_PUBLIC_AGENT_KEY;
+      expect(publicAgentKey()).toBeUndefined();
+    } finally {
+      if (before === undefined) delete process.env.CLEARED_PUBLIC_AGENT_KEY;
+      else process.env.CLEARED_PUBLIC_AGENT_KEY = before;
+    }
+  });
+});
+
+describe("Clerk's sending run", () => {
+  const secret = "s".repeat(32);
+  it("needs the cron secret", () => {
+    expect(isScheduledRun(`Bearer ${secret}`, secret)).toBe(true);
+    expect(isScheduledRun(null, secret)).toBe(false);
+    expect(isScheduledRun(`Bearer ${secret}x`, secret)).toBe(false);
+    expect(isScheduledRun("Bearer undefined", undefined)).toBe(false);
+    expect(isScheduledRun("Bearer short", "short")).toBe(false);
   });
 });

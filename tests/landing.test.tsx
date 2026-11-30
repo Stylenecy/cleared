@@ -60,7 +60,8 @@ describe("landing content", () => {
     expect(html).toContain("Hi, I&#x27;m Clerk. I pay this DAO’s contractors.");
     expect(html).toContain("Here’s my private key.");
     // The published key is on the first screen, with the worst case under it.
-    expect(html).toContain('class="keycard-key">Not published yet');
+    // Without CLEARED_PUBLIC_AGENT_KEY the card says so instead of showing a key.
+    expect(html).toContain('class="keycard-key">Key not configured on this deployment');
     expect(html).toContain("The worst you can do with it is pay our bills on time.");
     expect(html).toContain('href="/key"');
     expect(html).toContain("/clerk-hd/hi.webp");
@@ -191,5 +192,21 @@ describe("shared footer", () => {
     expect(html).toContain('src="/clerk-hd/peek.webp"');
     expect(html).toContain("Live on Aevum testnet");
     expect(html).toContain('class="footer-wordmark" aria-hidden="true"');
+  });
+});
+
+describe("the published agent key on the first screen", () => {
+  it("comes from the deployment environment and can be copied", () => {
+    const before = process.env.CLEARED_PUBLIC_AGENT_KEY;
+    const sample = `0x${"cd".repeat(32)}`;
+    try {
+      process.env.CLEARED_PUBLIC_AGENT_KEY = sample;
+      const html = renderToStaticMarkup(<Home />);
+      expect(html).toContain(`class="keycard-key">${sample}`);
+      expect(html).not.toMatch(/class="keycard-copy"[^>]*disabled/);
+    } finally {
+      if (before === undefined) delete process.env.CLEARED_PUBLIC_AGENT_KEY;
+      else process.env.CLEARED_PUBLIC_AGENT_KEY = before;
+    }
   });
 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BookResponse } from "../../lib/book-chain";
 import type { Config } from "../../lib/client";
-import { PUBLIC_AGENT_KEY, PUBLIC_AGENT_KEY_PLACEHOLDER } from "../../lib/public-agent";
+import { PUBLIC_AGENT_KEY_MISSING } from "../../lib/public-agent";
 import { AppShell } from "../components/app-shell/app-shell";
 import { Address, Card, PageHeader, SectionHeader, StatusChip } from "../components/app-shell/ui";
 
@@ -32,6 +32,8 @@ export default function Key() {
   const [error, setError] = useState("");
   const [shown, setShown] = useState(true);
   const [config, setConfig] = useState<Config>();
+  const [key, setKey] = useState("");
+  const [keyState, setKeyState] = useState<"loading" | "ready" | "missing">("loading");
 
   async function load() {
     try {
@@ -43,6 +45,15 @@ export default function Key() {
   }
   useEffect(() => {
     void load();
+    fetch("/api/key")
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((k) => {
+        if (k?.key) {
+          setKey(k.key);
+          setKeyState("ready");
+        } else setKeyState("missing");
+      })
+      .catch(() => setKeyState("missing"));
     fetch("/api/config")
       .then((r) => (r.ok ? r.json() : undefined))
       .then((c) => c && setConfig(c))
@@ -69,7 +80,6 @@ export default function Key() {
     }
   }
 
-  const key = PUBLIC_AGENT_KEY;
   const cmd = book
     ? `cast send ${book.book} "settle((bytes32,string,address,uint256,bytes32)[])" '[(0x${"0".repeat(64)},"Me",<your address>,1000000,0x${"1".repeat(64)})]' --private-key <the key above> --rpc-url https://rpc-test.qday.info --legacy`
     : "";
@@ -86,7 +96,7 @@ export default function Key() {
             {shown ? key : `${key.slice(0, 10)}${"•".repeat(20)}${key.slice(-6)}`}
           </code>
         ) : (
-          <code className="key-value">{PUBLIC_AGENT_KEY_PLACEHOLDER}</code>
+          <code className="key-value">{keyState === "loading" ? "Reading the key from the server…" : PUBLIC_AGENT_KEY_MISSING}</code>
         )}
         <div className="actions">
           <button type="button" className="button" onClick={() => setShown((v) => !v)}>
@@ -95,6 +105,7 @@ export default function Key() {
           <button
             type="button"
             className="button"
+            disabled={!key}
             onClick={() => void navigator.clipboard.writeText(key).catch(() => undefined)}
           >
             Copy key

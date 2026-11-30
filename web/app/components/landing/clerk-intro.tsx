@@ -11,7 +11,7 @@ const GREETING = [
   "Here’s my private key.",
 ];
 
-export function ClerkIntro() {
+export function ClerkIntro({ agentKey }: { agentKey?: string }) {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const media = gsap.matchMedia();
@@ -155,7 +155,7 @@ export function ClerkIntro() {
           <i className="speech-caret" aria-hidden="true" />
         </div>
       </div>
-      <KeyCard />
+      <KeyCard agentKey={agentKey} />
       <div className="intro-card-flash" aria-hidden="true" />
       <div className="intro-scroll" aria-hidden="true">
         <span>Scroll</span>

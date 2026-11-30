@@ -20,6 +20,11 @@ import { refLabel } from "./book";
 
 export const CLERK_TAG = stringToHex("cleared:clerk");
 
+/** Only the daily schedule (Vercel Cron sends `Bearer ${CRON_SECRET}`) may sign and send. */
+export function isScheduledRun(authorization: string | null, secret: string | undefined): boolean {
+  return !!secret && secret.length >= 16 && authorization === `Bearer ${secret}`;
+}
+
 export interface Extracted {
   reference: string;
   name: string;

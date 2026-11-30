@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PUBLIC_AGENT_KEY, PUBLIC_AGENT_KEY_PLACEHOLDER } from "../../../lib/public-agent";
+import { PUBLIC_AGENT_KEY_MISSING } from "../../../lib/public-agent";
 
 interface Pulse {
   reason: string;
@@ -13,7 +13,7 @@ interface Pulse {
 
 // The first screen's promise, with the proof under it: the key itself, the
 // worst case in one line, and the newest refusal read from Aevum.
-export function KeyCard() {
+export function KeyCard({ agentKey }: { agentKey?: string }) {
   const [copied, setCopied] = useState(false);
   const [pulse, setPulse] = useState<Pulse>();
   useEffect(() => {
@@ -57,7 +57,7 @@ export function KeyCard() {
   return (
     <div className="intro-keycard">
       <p className="keycard-label">Clerk’s private key · Aevum testnet · public on purpose</p>
-      <code className="keycard-key">{PUBLIC_AGENT_KEY || PUBLIC_AGENT_KEY_PLACEHOLDER}</code>
+      <code className="keycard-key">{agentKey ?? PUBLIC_AGENT_KEY_MISSING}</code>
       <p className="keycard-worst">The worst you can do with it is pay our bills on time.</p>
       <div className="keycard-actions">
         <a className="keycard-go" href="/key">
@@ -66,10 +66,10 @@ export function KeyCard() {
         <button
           type="button"
           className="keycard-copy"
-          disabled={!PUBLIC_AGENT_KEY}
+          disabled={!agentKey}
           onClick={() =>
             void navigator.clipboard
-              .writeText(PUBLIC_AGENT_KEY)
+              .writeText(agentKey ?? "")
               .then(() => setCopied(true))
               .catch(() => undefined)
           }

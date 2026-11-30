@@ -1,29 +1,49 @@
 import { createWalletClient, getAddress, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { aevum, displayAmount } from "@cleared/sdk";
-import { ApiError, apiFailure } from "../../../../lib/api-security";
+import { ApiError, apiFailure, guardRequest } from "../../../../lib/api-security";
 import { aevumClient, bookConfig, invalidateBook } from "../../../../lib/book-chain";
 import { extractDeterministic, extractInvoice, llmAvailable } from "../../../../lib/invoices";
-import { planRun, settleData, type Extractor } from "../../../../lib/clerk";
+import { isScheduledRun, planRun, settleData, type Extractor } from "../../../../lib/clerk";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Clerk's daily run. Vercel Cron calls it once a day; anyone else may call it too,
-// because it can only claim bills that are due, and the book decides what pays.
+// Clerk's daily run. Vercel Cron calls it once a day with the CRON_SECRET bearer
+// token; only that call reads with the live model, signs and sends. Anyone else
+// gets a dry run: what Clerk would claim today and what the book would answer
+// (previewClaim), read with the template reader, nothing signed or sent.
 let lastRun = 0;
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const scheduled = isScheduledRun(request.headers.get("authorization"), process.env.CRON_SECRET);
+    const cfg = bookConfig();
+    if (!cfg) throw new ApiError(404, "The public bill book is not configured.");
+    const client = aevumClient(cfg.rpc);
+    if (!scheduled) {
+      guardRequest(request, "clerk");
+      const preview = await planRun(client, cfg.book, async (text) => ({
+        fields: extractDeterministic(text),
+        source: "template reader",
+      }));
+      return Response.json(
+        {
+          ran: false,
+          dryRun: true,
+          note: "Dry run. Only the daily schedule signs and sends Clerk's claims.",
+          claims: preview.map((p) => ({ bill: p.ref, inbox: p.note, extraction: p.source, decision: p.reason })),
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (Date.now() - lastRun < 5 * 60_000) throw new ApiError(429, "Clerk ran less than five minutes ago.");
     lastRun = Date.now();
-    const cfg = bookConfig();
     const key = process.env.CLEARED_PUBLIC_AGENT_KEY;
-    if (!cfg || !cfg.publicAgent || !key || !/^0x[\da-fA-F]{64}$/.test(key))
+    if (!cfg.publicAgent || !key || !/^0x[\da-fA-F]{64}$/.test(key))
       throw new ApiError(404, "The public bill book is not configured.");
     const account = privateKeyToAccount(key as Hex);
     if (getAddress(account.address) !== cfg.publicAgent) throw new ApiError(500, "Agent key mismatch.");
-    const client = aevumClient(cfg.rpc);
     const live = llmAvailable();
     const extract: Extractor = async (text) => {
       if (live) {

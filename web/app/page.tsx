@@ -7,11 +7,12 @@ import { TryClerk } from "./components/landing/try-clerk";
 import { RepeatStory } from "./components/landing/repeat-story";
 import { LedgerPreview } from "./components/landing/ledger-preview";
 import { FooterStory } from "./components/landing/footer-story";
+import { publicAgentKey } from "../lib/public-agent";
 
 export default function Home() {
   return (
     <main className="landing signal-landing">
-      <ClerkIntro />
+      <ClerkIntro agentKey={publicAgentKey()} />
       <DeskIntro />
       <TerminalStory />
       <ProcessStory />

@@ -15,6 +15,7 @@ export const BODY_LIMITS = {
   ledger: 0,
   book: 0,
   keyattack: 4_096,
+  clerk: 0,
 };
 const WINDOW_MS = 60_000;
 export function createRateLimiter(now = Date.now, maxKeys = 4096) {
@@ -52,7 +53,7 @@ export function guardRequest(
           .trim()
           .slice(0, 64) || "unknown"
       : "local";
-  const perMinute = route === "config" ? 60 : route === "keyattack" ? 6 : 20;
+  const perMinute = route === "config" ? 60 : route === "keyattack" || route === "clerk" ? 6 : 20;
   if (!allow(`${route}:${ip}`, perMinute))
     throw new ApiError(429, "Too many requests. Retry in one minute.");
   const length = request.headers.get("content-length");

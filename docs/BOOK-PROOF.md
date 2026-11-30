@@ -2,6 +2,8 @@
 
 Book: [0x7d19730e3B63EA748A1741BA99A2E94A3D4a6f74](https://explorer-test.qday.info/address/0x7d19730e3B63EA748A1741BA99A2E94A3D4a6f74) · deployed in [0xecf617d9…](https://explorer-test.qday.info/tx/0xecf617d9ef085e6160ad789aeceffe7b329291c52400a59d5708685e71620f68) (block 4462383) · registry 0xaD297045531dA0E71b9Ecd3DE215D2b63CB74e1D · public agent 0xAb431A21Ea92BE58691e9F2BF6eDB6Ec124AA95E
 
+These runs used the first public agent (0xAb431A21Ea92BE58691e9F2BF6eDB6Ec124AA95E). On 30 Nov 2026 it was [revoked](https://explorer-test.qday.info/tx/0xca61c67ee00a7c9839af4e9b6842f53111419400545a2fdfd54f77ab7e71b505) and replaced by 0x085195e5f902a4B5B8AE8628fC6b8C45eab0E011 ([configureAgent](https://explorer-test.qday.info/tx/0xc85c45a5581b712c63a3dcb154ecbb55e9db553a4661778599e00558edf21d15)). The refusals do not depend on which agent key signs: the book checks the claim, not the signer's intent.
+
 Run 2026-11-29T21:45:58.314Z. Every agent transaction below was signed with the **public** agent key and carries the calldata suffix `cleared:ops` (self-declared tag: our scripted runs).
 
 | Scenario | On-chain result | Transaction | Signed by |
